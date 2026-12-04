@@ -335,6 +335,7 @@
     <h2>Scanner</h2>
     <label class="vlab" for="vMode">Style</label>
     <select id="vMode" class="vsel">
+      <option value="kell">First base after the turn (Kell cycle, 9/21/50 EMA)</option>
       <option value="qulla">Qullamaggie — breakouts &amp; episodic pivots</option>
       <option value="smc">Smart Money — CHoCH + gap (FVG) buy</option>
       <option value="draw">Draw a pattern (like Chartink)</option>
@@ -458,6 +459,18 @@
         <label>Target <input type="number" id="smRR" value="2.5" min="1" step="0.5"> × risk</label>
         <label>Min 20-day turnover ₹ <input type="number" id="smTurn" value="5" min="0"> Cr</label>
         <label>Min price ₹ <input type="number" id="smMinPrice" value="20" min="0"></label>
+      </div>
+      <div class="vgrid" id="setKell" hidden>
+        <label>Show <select id="kShow"><option value="all">Ready + forming + broke out</option><option value="ready">Ready at the pivot only</option><option value="bo">Broke out today only</option></select></label>
+        <label>Shortlist: match ≥ <input type="number" id="kScore" value="75" min="30" max="100" step="5"> %</label>
+        <label>Fell at least <input type="number" id="kDrop" value="25" min="5" max="90"> % into the low</label>
+        <label>Low made <input type="number" id="kLowMin" value="15" min="5" max="200"> to <input type="number" id="kLowMax" value="120" min="20" max="250"> days ago</label>
+        <label>Base length <input type="number" id="kMinB" value="5" min="2" max="40"> to <input type="number" id="kMaxB" value="25" min="5" max="80"> days</label>
+        <label>Base no deeper than <input type="number" id="kDepth" value="15" min="3" max="40"> %</label>
+        <label>"Ready" within <input type="number" id="kNear" value="5" min="0.5" step="0.5"> % of the base high</label>
+        <label>Only base no. 1 to <input type="number" id="kMaxBase" value="2" min="1" max="5"> since the low</label>
+        <label>Min 20-day turnover ₹ <input type="number" id="kTurn" value="5" min="0"> Cr</label>
+        <label>Min price ₹ <input type="number" id="kMinPrice" value="20" min="0"></label>
       </div>
       <div class="vgrid" id="setQulla" hidden>
         <label>Shortlist: match ≥ <input type="number" id="qScore" value="80" min="30" max="100" step="5"> % <span class="small">(100 = every rule met; 90+ = textbook; 80–90 = check the chart)</span></label>
@@ -673,7 +686,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 69 · Qullamaggie scanner</p>
+  <p class="small" style="text-align:center">Version 70 · First base after the turn</p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -747,8 +760,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=69"></script>
-<script src="app.js?v=69"></script>
+<script src="symbols.js?v=70"></script>
+<script src="app.js?v=70"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

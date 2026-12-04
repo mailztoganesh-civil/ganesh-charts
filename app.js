@@ -1016,6 +1016,129 @@ function analyseTight(c, cfg) {
   };
 }
 
+/* ───────── First base after the turn (Oliver Kell's Cycle of Price Action, 9 / 21 / 50 EMA) ─────────
+ * Reversal extension: a stock that fell 25%+ makes a low. Wedge pop / EMA crossover: it reclaims the
+ * 50 EMA, 9 > 21 and both curl up toward / above the 50. Then the FIRST sideways base of the new trend:
+ * tight candles holding above the 9 / 21, volume drying up, 5–25 days, no deeper than ~15%.
+ * Base-n-break: buy the break of the base high on expanding volume; stop under the base low or the
+ * 21 EMA (whichever is closer). Found BEFORE the break so it can go on tomorrow's list. */
+const KELL_RULES = {
+  data: "Not enough history", liq: "Price / liquidity too low", drop: "No 25%+ fall before the low (no reset)",
+  low: "Low too recent or too old", turn: "Not turned up yet (below the 50 EMA / 9 under 21)", base: "No base yet (too short, too deep or too long)",
+  count: "Not an early base (3rd base or later)", hold: "Base not holding the 21 EMA", tight: "Candles not tightening / volume not drying up",
+  near: "Too far below the base high", extended: "Already ran away from the breakout",
+};
+const KELL_SHORT = { drop: "reset", turn: "EMA turn", base: "base", hold: "held 21", tight: "tightness", vol: "volume", near: "far from pivot" };
+function kellSettings() {
+  return {
+    show: $("kShow").value,
+    minScore: clampInt($("kScore").value, 30, 100, 75),
+    drop: clampInt($("kDrop").value, 5, 90, 25),
+    lowMin: clampInt($("kLowMin").value, 5, 200, 15),
+    lowMax: clampInt($("kLowMax").value, 20, 250, 120),
+    minB: clampInt($("kMinB").value, 2, 40, 5),
+    maxB: clampInt($("kMaxB").value, 5, 80, 25),
+    depth: clampInt($("kDepth").value, 3, 40, 15),
+    near: Math.max(0.5, parseFloat($("kNear").value) || 5),
+    maxBase: clampInt($("kMaxBase").value, 1, 5, 2),
+    turn: Math.max(0, parseFloat($("kTurn").value) || 0),
+    minPrice: Math.max(0, parseFloat($("kMinPrice").value) || 0),
+  };
+}
+function analyseKell(c, cfg) {
+  const fail = f => ({ fails: [f] });
+  const n = c.length;
+  if (n < 150) return fail("data");
+  const H = c.map(x => x.high), L = c.map(x => x.low), C = c.map(x => x.close), V = c.map(x => x.volume || 0);
+  const k = n - 1, close = C[k];
+  const turnover = close * smaAt(V, k, 20) / 1e7;
+  if (close < cfg.minPrice || turnover < cfg.turn) return fail("liq");
+  const e9 = emaSeries(C, 9), e21 = emaSeries(C, 21), e50 = emaSeries(C, 50);
+  const part = (v, good, bad) => Math.max(0, Math.min(1, (bad - v) / (bad - good)));
+
+  // 1. the reversal-extension low and the fall into it
+  let lo = k - cfg.lowMin; for (let j = k - cfg.lowMin; j >= Math.max(1, k - cfg.lowMax); j--) if (L[j] < L[lo]) lo = j;
+  for (let j = lo; j <= k; j++) if (L[j] < L[lo]) return fail("low");       // a lower low came after it
+  let ph = lo; for (let j = lo - 1; j >= Math.max(0, lo - 250); j--) if (H[j] > H[ph]) ph = j;
+  const drop = (1 - L[lo] / H[ph]) * 100;
+  if (drop < cfg.drop * 0.8) return fail("drop");
+
+  // 2. the turn: above the 50 EMA, 9 over 21, 21 rising and curling up to the 50
+  const turnOk = close > e50[k] && e9[k] > e21[k] && e21[k] > e21[k - 5];
+  if (close < e50[k] * 0.98 || e9[k] < e21[k] * 0.995) return fail("turn");
+  let rec = -1; for (let j = lo + 1; j <= k; j++) if (C[j] > e50[j]) { rec = j; break; }
+  let cross = -1; for (let j = lo + 1; j <= k; j++) if (e21[j] > e50[j] && e21[j - 1] <= e50[j - 1]) { cross = j; break; }
+  let gapUp = false; for (let j = lo + 1; j <= k; j++) if (L[j] > H[j - 1] * 1.02 && C[j] > e50[j]) gapUp = true;
+
+  // 3. the current base: from the highest high of the last maxB days to today
+  let hi = k - 1; for (let j = k - 1; j >= Math.max(lo + 3, k - cfg.maxB); j--) if (H[j] > H[hi]) hi = j;
+  const line = H[hi], R = k - hi;
+  let bLow = Infinity; for (let j = hi; j <= k; j++) bLow = Math.min(bLow, L[j]);
+  const depth = (1 - bLow / line) * 100, run = (line / L[lo] - 1) * 100;
+  const breakout = close > line;
+  if (R < (breakout ? cfg.minB - 1 : cfg.minB) && !breakout) return fail("base");
+  if (depth > cfg.depth * 1.5 || run < 10) return fail("base");
+
+  // base count since the low: a pause of 5+ days under a high, then a close above it = one base
+  let count = 0, M = H[lo], since = 0;
+  for (let j = lo + 1; j < hi; j++) {
+    if (C[j] > M && since >= 5) count++;
+    if (H[j] > M) { M = H[j]; since = 0; } else since++;
+  }
+  const baseNo = count + 1;
+  if (baseNo > cfg.maxBase) return fail("count");
+
+  // 4. quality of the base: held the 21, tight candles, volume drying up, near the pivot
+  let below21 = 0; for (let j = hi; j <= k; j++) if (C[j] < e21[j] * 0.99) below21++;
+  if (below21 > Math.max(1, Math.round(R * 0.25))) return fail("hold");
+  let rNow = 0; for (let j = k - 4; j <= k; j++) rNow += H[j] / L[j] - 1; rNow /= 5;
+  let rRef = 0; const r0 = Math.max(lo, hi - 10); for (let j = r0; j <= k - 5; j++) rRef += H[j] / L[j] - 1; rRef /= Math.max(1, k - 5 - r0 + 1);
+  const contr = rRef > 0 ? rNow / rRef : 1;
+  const v50 = smaAt(V, k - 1, 50) || 1;
+  let v5 = 0; for (let j = k - 5; j <= k - 1; j++) v5 += V[j]; v5 /= 5;
+  const dry = v5 / v50, volToday = V[k] / v50;
+  const under = (1 - close / line) * 100, ext = (close / line - 1) * 100;
+  if (breakout && ext > 5) return fail("extended");
+  if (!breakout && under > cfg.near * 2.5) return fail("near");
+
+  const parts = {
+    drop: [part(-drop, -cfg.drop, -cfg.drop * 0.8), 10],
+    turn: [(turnOk ? 0.6 : 0.2) + (e21[k] >= e50[k] ? 0.25 : e21[k] >= e50[k] * 0.98 ? 0.1 : 0) + (e50[k] >= e50[k - 5] ? 0.15 : 0), 20],
+    base: [Math.min(part(depth, cfg.depth, cfg.depth * 1.5), R >= cfg.minB ? 1 : 0.6), 10],
+    hold: [part(below21, 0, Math.max(2, R * 0.25)), 15],
+    tight: [part(contr, 0.75, 1.3), 15],
+    vol: [breakout ? part(-volToday, -1.5, -0.8) : part(dry, 0.9, 1.6), 15],
+    near: [breakout ? 1 : part(under, cfg.near * 0.6, cfg.near * 2.5), 15],
+  };
+  let sc = 0, w = 0; for (const [p, wt] of Object.values(parts)) { sc += Math.min(1, p) * wt; w += wt; }
+  const score = Math.round(sc / w * 100);
+  if (score < cfg.minScore) {
+    const worst = Object.entries(parts).sort((a, b) => a[1][0] * a[1][1] - b[1][0] * b[1][1])[0][0];
+    return fail(worst === "vol" ? "tight" : worst);
+  }
+  const status = breakout ? (volToday >= 1.5 ? "breakout" : "weakbo") : under <= cfg.near && contr <= 1.05 ? "ready" : "forming";
+  if (cfg.show === "ready" && status !== "ready") return fail("near");
+  if (cfg.show === "bo" && !breakout) return fail("near");
+  const trigger = breakout ? close : line * 1.001;
+  const st21 = e21[k] < trigger ? e21[k] : 0;
+  const sl = Math.max(bLow, st21) * 0.995, risk = (trigger - sl) / trigger * 100;
+  const weak = Object.entries(parts).filter(([, [p]]) => p < 0.999).map(([key]) => KELL_SHORT[key]);
+  const ago = j => k - j;
+  return {
+    fails: [], mode: "kell", status, score, close, date: ymd(c[k].date), line, bLow, trigger, sl, risk: Math.round(risk * 10) / 10,
+    baseStart: ymd(c[hi].date), days: R, depth: Math.round(depth * 10) / 10, baseNo, lowDate: ymd(c[lo].date), lowPx: L[lo], drop: Math.round(drop),
+    run: Math.round(run), e9: e9[k], e21: e21[k], e50: e50[k], recAgo: rec >= 0 ? ago(rec) : null, crossAgo: cross >= 0 ? ago(cross) : null, gapUp,
+    contr: Math.round(contr * 100) / 100, dry: Math.round(dry * 100) / 100, volToday: Math.round(volToday * 10) / 10, below21,
+    dist: Math.round((trigger - close) / trigger * 1000) / 10, ext: Math.round(ext * 10) / 10, turn: Math.round(turnover * 10) / 10,
+    near: weak.length ? weak.join(", ") : null,
+    tags: [`Match ${score}%`, { ready: "Ready at the pivot", forming: "Base forming", breakout: "Broke out today", weakbo: "Broke out, light volume" }[status],
+      `${baseNo === 1 ? "1st" : baseNo === 2 ? "2nd" : baseNo + "th"} base`, `Fell ${Math.round(drop)}% → low ${ago(lo)}d ago`, `+${Math.round(run)}% off the low`,
+      `${R}-day base, ${depth.toFixed(1)}% deep`, e21[k] >= e50[k] ? "9 > 21 > 50" : "9 > 21, curling to 50",
+      `Candles ${Math.round(contr * 100)}%`, breakout ? `Vol ${volToday.toFixed(1)}×` : `Vol ${Math.round(dry * 100)}% of avg`,
+      ...(gapUp ? ["Breakaway gap"] : []), ...(weak.length ? [`Weak: ${weak.join(", ")}`] : [])],
+  };
+}
+
 /* ───────── Qullamaggie (Kristjan Kullamägi) — his two long setups, found BEFORE the entry ─────────
  * BREAKOUT: a big move (30–100%+ in 1–3 months) → an orderly 2–8 week consolidation with higher lows
  *   and shrinking candles, "surfing" a rising 10 / 20-day average, volume drying up → price pressed
@@ -3241,7 +3364,24 @@ async function showVcpAt(sym, n, force) {
     box.appendChild(d);
   };
   let mark;
-  if (r.mode === "qulla") {
+  if (r.mode === "kell") {
+    add("Stage", { ready: "Ready \u00B7 tight and pressed at the pivot (before the break)", forming: "Base still forming \u2014 watch", breakout: "Broke out of the base today on volume", weakbo: "Broke out today, light volume" }[r.status], r.status === "ready" || r.status === "breakout" ? "up" : "");
+    add("Match", `${r.score}%${r.near ? ` \u00B7 weak: ${r.near}` : " \u00B7 every rule met"}`, r.score >= 90 ? "up" : r.score < 80 ? "down" : "");
+    add("Base", `${r.baseNo === 1 ? "1st" : r.baseNo === 2 ? "2nd" : r.baseNo + "th"} base since the low \u00B7 ${r.days} days, ${r.depth}% deep`, r.baseNo === 1 ? "up" : "");
+    add(r.status === "breakout" || r.status === "weakbo" ? "Entry" : "Buy above", `\u20B9${r.trigger.toFixed(2)} (break of the base high)`, "up");
+    add("Stop", `\u20B9${r.sl.toFixed(2)} \u00B7 under the ${r.sl > r.bLow * 0.996 ? "21 EMA" : "base low"}`);
+    add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 8 ? "down" : "");
+    add("Reversal extension", `fell ${r.drop}% into the low of ${fmtD(r.lowDate)} (\u20B9${r.lowPx.toFixed(2)}), now +${r.run}% off it`);
+    add("The turn", `${r.recAgo != null ? `reclaimed the 50 EMA ${r.recAgo}d ago` : "around the 50 EMA"}${r.crossAgo != null ? ` \u00B7 21 crossed the 50 ${r.crossAgo}d ago` : " \u00B7 21 curling up to the 50"}${r.gapUp ? " \u00B7 breakaway gap" : ""}`, "up");
+    add("9 / 21 / 50 EMA", `\u20B9${r.e9.toFixed(1)} / \u20B9${r.e21.toFixed(1)} / \u20B9${r.e50.toFixed(1)}`);
+    add("Tightness", `last 5 candles ${Math.round(r.contr * 100)}% of before \u00B7 ${r.below21 ? r.below21 + " close(s) under the 21" : "held the 21"}`);
+    add("Volume", r.status === "breakout" || r.status === "weakbo" ? `${r.volToday}\u00D7 avg today` : `${Math.round(r.dry * 100)}% of avg in the last 5 days${r.dry < 0.9 ? " (drying up \u2014 good)" : ""}`);
+    add("Plan", "Buy the break of the base high on 1.5\u00D7+ volume. Add on pullbacks to the 9 / 21 EMA, trail with the 9 EMA, hold the core until an exhaustion extension.");
+    $("cwNote").textContent = "Oliver Kell\u2019s cycle: reversal extension \u2192 wedge pop \u2192 EMA crossback \u2192 base-n-break. This is the first base of a new trend: after the turn, price moves sideways above the 9 / 21 EMA with tight candles and dry volume. The break of that base on expanding volume is the first green light.";
+    mark = { triDates: [r.lowDate], triMain: r.lowDate,
+      zones: [{ from: r.baseStart, lo: r.bLow, hi: r.line, color: "rgba(109,40,217,0.12)", text: "rgb(91,33,182)", label: "BASE" }],
+      lines: [{ price: r.trigger, label: r.status === "breakout" || r.status === "weakbo" ? "Entry" : "Buy above", color: "rgb(18,140,51)" }, { price: r.sl, label: "Stop", color: "rgb(217,26,26)" }, { price: r.e21, label: "21 EMA", color: "rgb(37,99,235)" }, { price: r.e50, label: "50 EMA", color: "rgb(147,51,234)" }] };
+  } else if (r.mode === "qulla") {
     const ep = r.setup === "ep";
     add("Setup", ep ? "Episodic pivot (EP)" : "Breakout", "up");
     add("Match", `${r.score}%${r.near ? ` \u00B7 weak: ${r.near}` : " \u00B7 all his rules met"}`, r.score >= 90 ? "up" : r.score < 80 ? "down" : "");
@@ -4061,7 +4201,7 @@ async function runVcp(resume) {
   const mode = resume ? resume.mode : $("vMode").value;
   if (mode === "learned" && !learned) { toast("Tap \u201CLearn from these trades\u201D first"); return; }
   if (mode === "draw" && DRAW.length < 3) { toast("Draw a pattern (or pick a preset) first"); return; }
-  const cfg = resume ? resume.cfg : mode === "qulla" ? qullaSettings() : mode === "smc" ? smcSettings() : mode === "draw" ? drawSettings() : mode === "tight" ? tightSettings() : mode === "undercut" ? ucSettings() : mode === "start" ? startSettings() : mode === "canslim" ? canslimSettings() : mode === "base" ? baseSettings() : mode === "flag" ? flagSettings() : mode === "manas" ? manasSettings() : mode === "india" ? indiaSettings() : mode === "rvol" ? rvolSettings() : mode === "learned"
+  const cfg = resume ? resume.cfg : mode === "kell" ? kellSettings() : mode === "qulla" ? qullaSettings() : mode === "smc" ? smcSettings() : mode === "draw" ? drawSettings() : mode === "tight" ? tightSettings() : mode === "undercut" ? ucSettings() : mode === "start" ? startSettings() : mode === "canslim" ? canslimSettings() : mode === "base" ? baseSettings() : mode === "flag" ? flagSettings() : mode === "manas" ? manasSettings() : mode === "india" ? indiaSettings() : mode === "rvol" ? rvolSettings() : mode === "learned"
     ? { minSim: clampInt($("lSim").value, 50, 100, 85), widen: clampInt($("lWiden").value, 0, 100, 0), minPrice: 20 }
     : vcpSettings();
   vcpBusy = true; vcpStop = false;
@@ -4119,8 +4259,8 @@ async function runVcp(resume) {
       if (!c.length) noData++;
       if ((mode === "vcp" || mode === "base" || mode === "canslim") && c.length) allRs.push(rsScoreOf(c.map(x => x.close)));
       if (mode === "canslim") cfg._sym = sym;
-      let r = c.length ? (mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
-      if ((mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla") && r) {
+      let r = c.length ? (mode === "kell" ? analyseKell(c, cfg) : mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
+      if ((mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell") && r) {
         (r.fails.length ? r.fails : ["ok"]).forEach(f => (tally[f] = (tally[f] || 0) + 1));
         if (!r.mode || r.fails.length > (cfg.nearMiss ? 1 : 0)) r = null;   // keep matches (+ near misses)
       }
@@ -4140,8 +4280,8 @@ async function runVcp(resume) {
   try { wakeLock?.release(); } catch {}
   vcpBusy = false;
   $("vProgText").textContent = `${vcpStop ? "Stopped" : "Done"}: ${done} scanned, ${finalList.length} found${noData ? ` (${noData} without data)` : ""}${(mode === "india" || mode === "vcp") && !nifty ? ". Nifty data unavailable" : ""}${(mode === "vcp" || mode === "base" || mode === "canslim") && allRs.filter(x => x !== null).length < 60 ? ". Fewer than 60 stocks, so RS is measured against Nifty instead of an RS rank" : ""}.`;
-  if (mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla") {
-    const RULES = mode === "qulla" ? QULLA_RULES : mode === "flag" ? FLAG_RULES : mode === "undercut" ? UC_RULES : mode === "tight" ? TIGHT_RULES : mode === "smc" ? SMC_RULES : VCP_RULES;
+  if (mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell") {
+    const RULES = mode === "kell" ? KELL_RULES : mode === "qulla" ? QULLA_RULES : mode === "flag" ? FLAG_RULES : mode === "undercut" ? UC_RULES : mode === "tight" ? TIGHT_RULES : mode === "smc" ? SMC_RULES : VCP_RULES;
     const items = Object.entries(tally).filter(([k]) => k !== "ok").sort((a, b) => b[1] - a[1]);
     $("vWhy").hidden = !items.length;
     $("vWhyList").innerHTML = "";
@@ -4160,7 +4300,10 @@ async function runVcp(resume) {
 const UC_ORDER = { reclaim: 0, watch: 1, inrange: 2, breakout: 3, base: 4 };
 const SMC_ORDER = { inzone: 0, waiting: 1, intrade: 2 };
 const QULLA_ORDER = { ep: 0, breakout: 1, ready: 2, ephold: 3, weakbo: 4 };
-const sortVcp = arr => [...arr].sort((a, b) => a.mode === "qulla"
+const KELL_ORDER = { ready: 0, breakout: 1, forming: 2, weakbo: 3 };
+const sortVcp = arr => [...arr].sort((a, b) => a.mode === "kell"
+  ? (KELL_ORDER[a.status] - KELL_ORDER[b.status]) || (b.score - a.score) || (a.baseNo - b.baseNo)
+  : a.mode === "qulla"
   ? (b.score - a.score) || (QULLA_ORDER[a.status] - QULLA_ORDER[b.status]) || (a.risk - b.risk)
   : a.mode === "smc"
   ? (SMC_ORDER[a.status] - SMC_ORDER[b.status]) || (a.status === "waiting" ? a.dist - b.dist : a.risk - b.risk)
@@ -4185,7 +4328,7 @@ const sortVcp = arr => [...arr].sort((a, b) => a.mode === "qulla"
 
 function vcpSource() {
   const order = vcp.results.map(r => r.symbol);
-  return { kind: "vcp", name: vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
+  return { kind: "vcp", name: vcp.mode === "kell" ? "First base after the turn" : vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
 }
 
 function renderVcp() {
@@ -4257,6 +4400,18 @@ function scanRowEl(r) {
     row.querySelector(".ilev").textContent = `${r.day1 ? "Expanding now" : `Buy above \u20B9${r.trigger.toFixed(2)}`} \u00B7 stop ${r.stopType} \u20B9${r.sl.toFixed(2)} \u00B7 risk ${r.risk.toFixed(1)}%`;
     row.querySelector(".vdist").textContent = r.day1 ? "Day 1" : `${r.dist.toFixed(1)}% to pivot`;
     if (r.day1) row.querySelector(".vdist").classList.add("up");
+    return row;
+  }
+  if (r.mode === "kell") {
+    row.classList.add("irow");
+    row.innerHTML = `<b></b><span class="itags"></span><span class="ilev"></span><span class="vdist"></span>`;
+    row.querySelector("b").textContent = r.symbol;
+    const tg = row.querySelector(".itags");
+    r.tags.forEach((t, i) => { const sp = document.createElement("span"); sp.className = "tag" + (i === 0 ? (r.score >= 90 ? " ib" : r.score >= 80 ? " pd" : "") : t.startsWith("Weak") ? " miss" : i === 1 && (r.status === "ready" || r.status === "breakout") ? " ib" : i === 2 && r.baseNo === 1 ? " ib" : ""); sp.textContent = t; tg.appendChild(sp); });
+    row.querySelector(".ilev").textContent = `${r.status === "breakout" || r.status === "weakbo" ? "Broke out at" : "Buy above"} \u20B9${r.trigger.toFixed(2)} \u00B7 stop \u20B9${r.sl.toFixed(2)} \u00B7 risk ${r.risk.toFixed(1)}% \u00B7 21 EMA \u20B9${r.e21.toFixed(1)}`;
+    const dd = row.querySelector(".vdist");
+    dd.textContent = r.status === "breakout" || r.status === "weakbo" ? "Today" : `${Math.abs(r.dist).toFixed(1)}% to pivot`;
+    if (r.status === "breakout" || r.status === "ready") dd.classList.add("up");
     return row;
   }
   if (r.mode === "qulla") {
@@ -4418,7 +4573,13 @@ if ($("vResume")) {
 function vcpModeUI() {
   const m = $("vMode").value, india = m === "india";
   $("setIndia").hidden = m !== "india"; $("setVcp").hidden = m !== "vcp"; $("setRvol").hidden = m !== "rvol";
-  $("learnBox").hidden = m !== "learned"; $("setLearned").hidden = m !== "learned"; $("setManas").hidden = m !== "manas"; $("setFlag").hidden = m !== "flag"; $("setBase").hidden = m !== "base"; $("setCanslim").hidden = m !== "canslim"; $("setStart").hidden = m !== "start"; $("setUc").hidden = m !== "undercut"; $("setTight").hidden = m !== "tight"; $("drawBox").hidden = m !== "draw"; $("setSmc").hidden = m !== "smc"; $("setQulla").hidden = m !== "qulla";
+  $("learnBox").hidden = m !== "learned"; $("setLearned").hidden = m !== "learned"; $("setManas").hidden = m !== "manas"; $("setFlag").hidden = m !== "flag"; $("setBase").hidden = m !== "base"; $("setCanslim").hidden = m !== "canslim"; $("setStart").hidden = m !== "start"; $("setUc").hidden = m !== "undercut"; $("setTight").hidden = m !== "tight"; $("drawBox").hidden = m !== "draw"; $("setSmc").hidden = m !== "smc"; $("setQulla").hidden = m !== "qulla"; $("setKell").hidden = m !== "kell";
+  if (m === "kell") {
+    $("vDesc").textContent = "First base after the turn (Oliver Kell\u2019s Cycle of Price Action, 9 / 21 / 50 EMA). Finds stocks that fell 25%+ into a low (reversal extension), have turned up \u2014 back above the 50 EMA, 9 over 21, 21 curling up to the 50 \u2014 and are now building their FIRST (or 2nd) base: 5\u201325 days sideways, no deeper than 15%, tight candles holding the 9 / 21, volume drying up. \u201CReady\u201D = pressed within 5% of the base high: buy the break on 1.5\u00D7 volume, stop under the base low or the 21 EMA. Run after 3:30 pm for tomorrow\u2019s list.";
+    try { localStorage.setItem("gc:vcpmode", m); } catch {}
+    if (typeof eveUI === "function") eveUI();
+    return;
+  }
   if (m === "qulla") {
     $("vDesc").textContent = "Qullamaggie (Kristjan Kullam\u00E4gi) \u2014 his two long setups, found before the entry. BREAKOUT: a 30\u2013100%+ move in 1\u20133 months, then an orderly 2\u20138 week base with higher lows and shrinking candles, surfing a rising 10 / 20-day average, volume drying up, price pressed under the base high; ADR 4%+. Buy the break of the high, stop = low of the day (max 1 ADR). EPISODIC PIVOT: a 10%+ gap on 3\u00D7+ volume in a stock that hadn\u2019t run up \u2014 buy above the gap-day high, stop = gap-day low. Exit: sell \u2153\u2013\u00BD after 3\u20135 days, trail the rest with the 10 / 20-day. Ranked by match % with his rules. Tip: run after 3:30 pm for tomorrow\u2019s list.";
     try { localStorage.setItem("gc:vcpmode", m); } catch {}
@@ -4552,7 +4713,7 @@ function showEvening() {
   $("vProg").hidden = false;
   $("vBar").style.width = "100%";
   $("vProgText").textContent = `Tonight\u2019s results: ${EVE.scanned} scanned on GitHub, ${e.results.length} found (default settings).`;
-  const RULES = { qulla: typeof QULLA_RULES !== "undefined" ? QULLA_RULES : {}, smc: typeof SMC_RULES !== "undefined" ? SMC_RULES : {}, flag: typeof FLAG_RULES !== "undefined" ? FLAG_RULES : {}, undercut: typeof UC_RULES !== "undefined" ? UC_RULES : {}, tight: typeof TIGHT_RULES !== "undefined" ? TIGHT_RULES : {}, vcp: typeof VCP_RULES !== "undefined" ? VCP_RULES : {} }[mode];
+  const RULES = { kell: typeof KELL_RULES !== "undefined" ? KELL_RULES : {}, qulla: typeof QULLA_RULES !== "undefined" ? QULLA_RULES : {}, smc: typeof SMC_RULES !== "undefined" ? SMC_RULES : {}, flag: typeof FLAG_RULES !== "undefined" ? FLAG_RULES : {}, undercut: typeof UC_RULES !== "undefined" ? UC_RULES : {}, tight: typeof TIGHT_RULES !== "undefined" ? TIGHT_RULES : {}, vcp: typeof VCP_RULES !== "undefined" ? VCP_RULES : {} }[mode];
   const items = e.tally ? Object.entries(e.tally).filter(([x]) => x !== "ok").sort((a, b) => b[1] - a[1]) : [];
   $("vWhy").hidden = !items.length;
   $("vWhyList").innerHTML = "";
@@ -4592,7 +4753,9 @@ $("vPdf").onclick = () => {
   generate(syms, { notes });
 };
 function scanItem(r) {
-        const note = r.mode === "qulla"
+        const note = r.mode === "kell"
+          ? `First base after the turn (${r.baseNo === 1 ? "1st" : "2nd"} base, ${r.days}d, ${r.depth}% deep) \u00B7 match ${r.score}%: buy above \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)} (${r.risk}%)`
+          : r.mode === "qulla"
           ? `Qullamaggie ${r.setup === "ep" ? `EP (gap +${r.gap}% on ${fmtD(r.epDate)})` : `breakout (move +${r.move}%, ${r.days}d base)`} \u00B7 match ${r.score}%: buy above \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)} (${r.risk}%), trail 10/20-day`
           : r.mode === "smc"
           ? `Smart Money (${r.status}): buy \u20B9${r.zoneLo.toFixed(2)}-${r.zoneHi.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)}, target \u20B9${r.target.toFixed(2)}`
@@ -4621,7 +4784,7 @@ function scanItem(r) {
           : r.mode === "india"
           ? `Entry \u20B9${r.entry.toFixed(2)} SL \u20B9${r.sl.toFixed(2)} (${r.tags.join(", ")})`
           : `VCP pivot \u20B9${r.pivot.toFixed(2)} (${r.depths.map(d => d.toFixed(0)).join("\u2192")}%)`;
-        const plan = r.mode === "qulla" ? { entry: r.trigger, sl: r.sl } : r.mode === "smc" ? { entry: r.entry, sl: r.sl } : r.mode === "tight" ? { entry: r.trigger, sl: r.sl } : r.mode === "undercut" ? { entry: r.entry, sl: r.sl } : r.mode === "start" ? { entry: r.trigger, sl: r.sl } : r.mode === "canslim" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "base" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "manas" || r.mode === "learned" || r.mode === "flag" ? { entry: r.trigger, sl: r.sl } : r.mode === "india" ? { entry: r.entry, sl: r.sl } : r.mode === "vcp2" ? { entry: r.pivot, sl: r.sl } : r.mode === "rvol" ? { entry: r.close, sl: r.sl } : {};
+        const plan = r.mode === "kell" ? { entry: r.trigger, sl: r.sl } : r.mode === "qulla" ? { entry: r.trigger, sl: r.sl } : r.mode === "smc" ? { entry: r.entry, sl: r.sl } : r.mode === "tight" ? { entry: r.trigger, sl: r.sl } : r.mode === "undercut" ? { entry: r.entry, sl: r.sl } : r.mode === "start" ? { entry: r.trigger, sl: r.sl } : r.mode === "canslim" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "base" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "manas" || r.mode === "learned" || r.mode === "flag" ? { entry: r.trigger, sl: r.sl } : r.mode === "india" ? { entry: r.entry, sl: r.sl } : r.mode === "vcp2" ? { entry: r.pivot, sl: r.sl } : r.mode === "rvol" ? { entry: r.close, sl: r.sl } : {};
         return { symbol: r.symbol, addedOn: ymd(new Date()), price: r.close, priceDate: r.date, note, source: "Scanner", ...plan };
 }
 $("vWatch").onclick = () => {
@@ -4639,7 +4802,7 @@ $("vWatch").onclick = () => {
   });
 };
 /* ── Scanner watchlists: one list per scanner style, items keep the full scan result ── */
-const SCAN_LIST_LABELS = { qulla: "Qullamaggie setups", start: "Manas \u00B7 tomorrow\u2019s watchlist", startlive: "Manas \u00B7 entries (3 days)", tight: "Tight near highs", undercut: "Undercut & rally",
+const SCAN_LIST_LABELS = { kell: "First base after the turn", qulla: "Qullamaggie setups", start: "Manas \u00B7 tomorrow\u2019s watchlist", startlive: "Manas \u00B7 entries (3 days)", tight: "Tight near highs", undercut: "Undercut & rally",
   smc: "Smart Money (CHoCH + gap)", flag: "Daily flag", manas: "Manas setups", india: "India momentum", rvol: "RVOL breakout", vcp: "VCP", base: "Base patterns", canslim: "CAN SLIM", draw: "Draw a pattern", learned: "Learned" };
 function scanLabel(mode) {
   if (SCAN_LIST_LABELS[mode]) return SCAN_LIST_LABELS[mode];
