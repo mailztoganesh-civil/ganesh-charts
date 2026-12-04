@@ -131,7 +131,7 @@ const run = async () => {
   console.log(`Fundamentals: ${app("FUND") ? "ok" : "not available"}`);
   const fn = {
     start: c => call("analyseStart")(c, cfgs.start), startlive: c => call("analyseStart")(c, cfgs.startlive),
-    kell: c => call("analyseKell")(c, cfgs.kell),
+    kell: (c, sym) => { cfgs.kell._sym = sym; return call("analyseKell")(c, cfgs.kell, nifty); },
     qulla: c => call("analyseQulla")(c, cfgs.qulla),
     smc: c => call("analyseSmc")(c, cfgs.smc), tight: c => call("analyseTight")(c, cfgs.tight), undercut: c => call("analyseUndercut")(c, cfgs.undercut),
     flag: c => call("analyseFlag")(c, cfgs.flag), manas: c => call("analyseManas")(c, nifty, cfgs.manas),

@@ -1028,7 +1028,7 @@ const KELL_RULES = {
   count: "Not an early base (3rd base or later)", hold: "Base not holding the 21 EMA", tight: "Candles not tightening / volume not drying up",
   near: "Too far below the base high", extended: "Already ran away from the breakout",
 };
-const KELL_SHORT = { drop: "reset", turn: "EMA turn", base: "base", hold: "held 21", tight: "tightness", vol: "volume", near: "far from pivot" };
+const KELL_SHORT = { rs: "RS vs Nifty", drop: "reset", turn: "EMA turn", base: "base", hold: "held 21", tight: "tightness", vol: "volume", near: "far from pivot" };
 function kellSettings() {
   return {
     show: $("kShow").value,
@@ -1045,12 +1045,13 @@ function kellSettings() {
     minPrice: Math.max(0, parseFloat($("kMinPrice").value) || 0),
   };
 }
-function analyseKell(c, cfg) {
+function analyseKell(c, cfg, nifty) {
   const fail = f => ({ fails: [f] });
   const n = c.length;
   if (n < 150) return fail("data");
   const H = c.map(x => x.high), L = c.map(x => x.low), C = c.map(x => x.close), V = c.map(x => x.volume || 0);
   const k = n - 1, close = C[k];
+  if (cfg._sym && /ETF|BEES|NIFTY|IETF|BETA|GILT/i.test(cfg._sym)) return fail("liq");   // funds, not stocks
   const turnover = close * smaAt(V, k, 20) / 1e7;
   if (close < cfg.minPrice || turnover < cfg.turn) return fail("liq");
   const e9 = emaSeries(C, 9), e21 = emaSeries(C, 21), e50 = emaSeries(C, 50);
@@ -1088,6 +1089,14 @@ function analyseKell(c, cfg) {
   const baseNo = count + 1;
   if (baseNo > cfg.maxBase) return fail("count");
 
+  // relative strength vs the Nifty: since the low and over the last 20 days ("early strength vs the index")
+  let rsLow = null, rs20 = null;
+  if (nifty) {
+    const nAt = j => nifty.get(ymd(c[j].date));
+    const nLo = nAt(lo), nNow = nAt(k), n20 = nAt(k - 20);
+    if (nLo && nNow) rsLow = Math.round(((C[k] / C[lo]) / (nNow / nLo) - 1) * 100);
+    if (n20 && nNow) rs20 = Math.round(((C[k] / C[k - 20]) / (nNow / n20) - 1) * 100);
+  }
   // 4. quality of the base: held the 21, tight candles, volume drying up, near the pivot
   let below21 = 0; for (let j = hi; j <= k; j++) if (C[j] < e21[j] * 0.99) below21++;
   if (below21 > Math.max(1, Math.round(R * 0.25))) return fail("hold");
@@ -1109,6 +1118,7 @@ function analyseKell(c, cfg) {
     tight: [part(contr, 0.75, 1.3), 15],
     vol: [breakout ? part(-volToday, -1.5, -0.8) : part(dry, 0.9, 1.6), 15],
     near: [breakout ? 1 : part(under, cfg.near * 0.6, cfg.near * 2.5), 15],
+    ...(rs20 != null ? { rs: [part(-rs20, -3, 5), 10] } : {}),
   };
   let sc = 0, w = 0; for (const [p, wt] of Object.values(parts)) { sc += Math.min(1, p) * wt; w += wt; }
   const score = Math.round(sc / w * 100);
@@ -1116,7 +1126,7 @@ function analyseKell(c, cfg) {
     const worst = Object.entries(parts).sort((a, b) => a[1][0] * a[1][1] - b[1][0] * b[1][1])[0][0];
     return fail(worst === "vol" ? "tight" : worst);
   }
-  const status = breakout ? (volToday >= 1.5 ? "breakout" : "weakbo") : under <= cfg.near && contr <= 1.05 ? "ready" : "forming";
+  const status = breakout ? (volToday >= 1.5 ? "breakout" : "weakbo") : under <= cfg.near && contr <= 0.9 && dry <= 1 && close >= e21[k] && below21 <= 1 ? "ready" : "forming";
   if (cfg.show === "ready" && status !== "ready") return fail("near");
   if (cfg.show === "bo" && !breakout) return fail("near");
   const trigger = breakout ? close : line * 1.001;
@@ -1127,7 +1137,7 @@ function analyseKell(c, cfg) {
   return {
     fails: [], mode: "kell", status, score, close, date: ymd(c[k].date), line, bLow, trigger, sl, risk: Math.round(risk * 10) / 10,
     baseStart: ymd(c[hi].date), days: R, depth: Math.round(depth * 10) / 10, baseNo, lowDate: ymd(c[lo].date), lowPx: L[lo], drop: Math.round(drop),
-    run: Math.round(run), e9: e9[k], e21: e21[k], e50: e50[k], recAgo: rec >= 0 ? ago(rec) : null, crossAgo: cross >= 0 ? ago(cross) : null, gapUp,
+    run: Math.round(run), rsLow, rs20, e9: e9[k], e21: e21[k], e50: e50[k], recAgo: rec >= 0 ? ago(rec) : null, crossAgo: cross >= 0 ? ago(cross) : null, gapUp,
     contr: Math.round(contr * 100) / 100, dry: Math.round(dry * 100) / 100, volToday: Math.round(volToday * 10) / 10, below21,
     dist: Math.round((trigger - close) / trigger * 1000) / 10, ext: Math.round(ext * 10) / 10, turn: Math.round(turnover * 10) / 10,
     near: weak.length ? weak.join(", ") : null,
@@ -1135,7 +1145,7 @@ function analyseKell(c, cfg) {
       `${baseNo === 1 ? "1st" : baseNo === 2 ? "2nd" : baseNo + "th"} base`, `Fell ${Math.round(drop)}% → low ${ago(lo)}d ago`, `+${Math.round(run)}% off the low`,
       `${R}-day base, ${depth.toFixed(1)}% deep`, e21[k] >= e50[k] ? "9 > 21 > 50" : "9 > 21, curling to 50",
       `Candles ${Math.round(contr * 100)}%`, breakout ? `Vol ${volToday.toFixed(1)}×` : `Vol ${Math.round(dry * 100)}% of avg`,
-      ...(gapUp ? ["Breakaway gap"] : []), ...(weak.length ? [`Weak: ${weak.join(", ")}`] : [])],
+      ...(rs20 != null ? [`RS ${rs20 >= 0 ? "+" : ""}${rs20}% vs Nifty (20d)`] : []), ...(gapUp ? ["Breakaway gap"] : []), ...(weak.length ? [`Weak: ${weak.join(", ")}`] : [])],
   };
 }
 
@@ -3373,6 +3383,7 @@ async function showVcpAt(sym, n, force) {
     add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 8 ? "down" : "");
     add("Reversal extension", `fell ${r.drop}% into the low of ${fmtD(r.lowDate)} (\u20B9${r.lowPx.toFixed(2)}), now +${r.run}% off it`);
     add("The turn", `${r.recAgo != null ? `reclaimed the 50 EMA ${r.recAgo}d ago` : "around the 50 EMA"}${r.crossAgo != null ? ` \u00B7 21 crossed the 50 ${r.crossAgo}d ago` : " \u00B7 21 curling up to the 50"}${r.gapUp ? " \u00B7 breakaway gap" : ""}`, "up");
+    if (r.rs20 != null) add("Strength vs Nifty", `${r.rs20 >= 0 ? "+" : ""}${r.rs20}% in 20 days \u00B7 ${r.rsLow >= 0 ? "+" : ""}${r.rsLow}% since the low`, r.rs20 > 0 ? "up" : "down");
     add("9 / 21 / 50 EMA", `\u20B9${r.e9.toFixed(1)} / \u20B9${r.e21.toFixed(1)} / \u20B9${r.e50.toFixed(1)}`);
     add("Tightness", `last 5 candles ${Math.round(r.contr * 100)}% of before \u00B7 ${r.below21 ? r.below21 + " close(s) under the 21" : "held the 21"}`);
     add("Volume", r.status === "breakout" || r.status === "weakbo" ? `${r.volToday}\u00D7 avg today` : `${Math.round(r.dry * 100)}% of avg in the last 5 days${r.dry < 0.9 ? " (drying up \u2014 good)" : ""}`);
@@ -4228,7 +4239,7 @@ async function runVcp(resume) {
   };
   upd();
   let nifty = null;
-  if (mode === "india" || mode === "vcp" || mode === "learned" || mode === "manas" || mode === "base" || mode === "canslim") { $("vProgText").textContent = "Loading Nifty for relative strength\u2026"; nifty = await fetchNiftyMap(); upd(); }
+  if (mode === "india" || mode === "vcp" || mode === "learned" || mode === "manas" || mode === "base" || mode === "canslim" || mode === "kell") { $("vProgText").textContent = "Loading Nifty for relative strength\u2026"; nifty = await fetchNiftyMap(); upd(); }
   const allRs = resume ? resume.allRs || [] : [], tally = resume ? resume.tally || {} : {};
   const label = $("vMode").selectedOptions[0] ? $("vMode").selectedOptions[0].textContent.split(" (")[0].split(" \u2014")[0] : mode;
   const saveCk = () => { try { localStorage.setItem(SCAN_CKPT, JSON.stringify({ mode, label, cfg, universe: u.name, symbols: u.symbols, doneSyms: [...doneSet], found, tally, allRs, noData, at: Date.now() })); } catch {} };
@@ -4259,7 +4270,7 @@ async function runVcp(resume) {
       if (!c.length) noData++;
       if ((mode === "vcp" || mode === "base" || mode === "canslim") && c.length) allRs.push(rsScoreOf(c.map(x => x.close)));
       if (mode === "canslim") cfg._sym = sym;
-      let r = c.length ? (mode === "kell" ? analyseKell(c, cfg) : mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
+      let r = c.length ? (mode === "kell" ? (cfg._sym = sym, analyseKell(c, cfg, nifty)) : mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
       if ((mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell") && r) {
         (r.fails.length ? r.fails : ["ok"]).forEach(f => (tally[f] = (tally[f] || 0) + 1));
         if (!r.mode || r.fails.length > (cfg.nearMiss ? 1 : 0)) r = null;   // keep matches (+ near misses)
