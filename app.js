@@ -5243,7 +5243,7 @@ function renderLedger() {
 }
 function renderHlBars(R) {
   const t = R[0];
-  $("hlNote").textContent = `${fmtD(t.d)} · stocks trading past their 1-month, 6-month and 52-week high (right, teal) or low (left, clay), on the intraday high / low. Tap a number for the stocks.`;
+  $("hlNote").textContent = `${fmtD(t.d)} · stocks trading past their 1-month, 6-month and 52-week high (right, teal) or low (left, clay), on the intraday high / low. Tap a number to list the stocks, then \u201CView charts\u201D to flip through them.`;
   const box = $("hlBars"); box.innerHTML = "";
   const mx = Math.max(1, ...["1m", "6m", "52"].flatMap(w => [t[LEDGER_WIN[w][0]], t[LEDGER_WIN[w][1]]]));
   for (const w of ["1m", "6m", "52"]) {
@@ -5254,7 +5254,8 @@ function renderHlBars(R) {
     row.querySelector(".hlbar.lo i").style.width = `${l / mx * 100}%`;
     row.querySelector(".hlbar.hi i").style.width = `${h / mx * 100}%`;
     const bl = row.querySelector(".hlnum.lo"), bh = row.querySelector(".hlnum.hi");
-    bl.textContent = l; bh.textContent = h;
+    bl.textContent = `${l} \u203A`; bh.textContent = `${h} \u203A`;
+    bl.setAttribute("aria-label", `${l} stocks at ${name} lows`); bh.setAttribute("aria-label", `${h} stocks at ${name} highs`);
     const open = (bitKey, isHigh) => {
       const arr = ledgerStocks(e => ((isHigh ? e.hb : e.lb) || 0) & BITS[bitKey]).map(([s, e]) => [s, e.r1]).sort((a, b) => isHigh ? b[1] - a[1] : a[1] - b[1]);
       showLedgerList(`${name} ${isHigh ? "highs" : "lows"} (${fmtD(STOCKS ? STOCKS.d : t.d)})`, arr, v => `${v >= 0 ? "+" : ""}${v}%`);
@@ -5263,9 +5264,11 @@ function renderHlBars(R) {
     box.appendChild(row);
   }
 }
+let hlSrc = null, indSrc = null;
 function showLedgerList(title, arr, fmt) {
   $("hlListTitle").textContent = `${title} · ${arr.length} stock${arr.length === 1 ? "" : "s"}`;
-  fillChips($("hlSyms"), title, arr, fmt);
+  hlSrc = fillChips($("hlSyms"), title, arr, fmt);
+  $("hlCharts").hidden = !arr.length;
   $("hlList").hidden = false;
   if (!STOCKS) $("hlListTitle").textContent += " — stock list arrives with the next breadth run";
   $("hlList").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -5352,20 +5355,34 @@ function barRow(box, label, sub, a, b, onclick) {
 function renderIndustries() {
   const box = $("indList"); box.innerHTML = "";
   if (!STOCKS) { $("indNote").textContent = "Industry data arrives with the next “Update market breadth” run on GitHub."; $("indMore").hidden = true; return; }
-  fillIndSelects();
+  fillIndSelects(); fillIndPick();
   const st = industryStats().map(([i, a]) => {
     const h3 = a.filter(([, e]) => (e.hb || 0) & (BITS["3m"] | BITS["6m"] | BITS["52"])).length;     // a 6M / 52W high is also a 3M high
     const h1 = a.filter(([, e]) => e.hb).length;
     return { i, n: a.length, p3: h3 / a.length * 100, p1: h1 / a.length * 100, a };
   }).filter(x => x.p1 > 0).sort((x, y) => y.p3 - x.p3 || y.p1 - x.p1);
-  $("indNote").textContent = `${fmtD(STOCKS.d)} · industries with 3+ stocks, ranked by the share at a 3-month high (dark) and a 1-month high (pale). Tap one for its stocks at fresh highs.`;
-  st.slice(0, indShown).forEach(x => barRow(box, x.i, `${x.n} stocks`, x.p3, x.p1, () => {
-    const arr = x.a.filter(([, e]) => e.hb).map(([s, e]) => [s, e.r1]).sort((p, q) => q[1] - p[1]);
-    $("indSelTitle").textContent = `${x.i} · at fresh highs today (${arr.length} of ${x.n})`;
-    fillChips($("indSyms"), `${x.i} highs`, arr, v => `${v >= 0 ? "+" : ""}${v}%`); $("indSel").hidden = false;
-  }));
+  $("indNote").textContent = `${fmtD(STOCKS.d)} · industries with 3+ stocks, ranked by the share at a 3-month high (dark) and a 1-month high (pale). Tap an industry to see all its stocks (\u2605 = at a fresh high) and their charts.`;
+  st.slice(0, indShown).forEach(x => barRow(box, x.i, `${x.n} stocks \u00B7 tap for all`, x.p3, x.p1, () => openIndustry(x.i)));
   if (!st.length) box.textContent = "No industry has stocks at fresh highs today.";
   $("indMore").hidden = st.length <= indShown;
+}
+function openIndustry(name) {
+  const all = ledgerStocks(e => e.i === name);
+  // stocks at fresh highs first (★), then by RS rating, then by today's change
+  const arr = all.map(([s, e]) => [s, e]).sort((a, b) => (!!b[1].hb - !!a[1].hb) || ((b[1].rs || 0) - (a[1].rs || 0)) || ((b[1].r1 || 0) - (a[1].r1 || 0)));
+  const nh = all.filter(([, e]) => e.hb).length, nl = all.filter(([, e]) => e.lb).length;
+  $("indSelTitle").textContent = `${name} \u00B7 ${all.length} stocks \u00B7 ${nh} at fresh highs (\u2605)${nl ? ` \u00B7 ${nl} at fresh lows` : ""}`;
+  const fmt = e => `${e.hb ? "\u2605 " : ""}${e.rs ? `RS ${e.rs} ` : ""}${e.r1 >= 0 ? "+" : ""}${e.r1}%`;
+  indSrc = fillChips($("indSyms"), name, arr, fmt);
+  $("indSel").hidden = false; $("indCharts").hidden = !arr.length;
+  $("indSel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function fillIndPick() {
+  const sel = $("indPick"); if (!sel) return;
+  const names = industryStats().map(([i, a]) => [i, a.length]).sort((a, b) => a[0].localeCompare(b[0]));
+  sel.innerHTML = "";
+  const o = document.createElement("option"); o.value = ""; o.textContent = `Pick any industry (${names.length})`; sel.appendChild(o);
+  for (const [n, k] of names) { const op = document.createElement("option"); op.value = n; op.textContent = `${n} (${k})`; sel.appendChild(op); }
 }
 function renderMomentum() {
   if (!STOCKS) { $("momNote").textContent = ""; $("momSyms").innerHTML = ""; $("momIndList").innerHTML = ""; return; }
@@ -5392,6 +5409,9 @@ $("hlDays").onclick = () => { const w = $("hlTabWrap"); w.hidden = !w.hidden; $(
 $("hlListClose").onclick = () => { $("hlList").hidden = true; };
 $("indMore").onclick = () => { indShown += 20; renderIndustries(); };
 $("indSelClose").onclick = () => { $("indSel").hidden = true; };
+$("indPick").onchange = () => { if ($("indPick").value) openIndustry($("indPick").value); };
+$("hlCharts").onclick = () => { if (hlSrc && hlSrc.symbols.length) openChartWin(hlSrc.symbols[0], hlSrc); };
+$("indCharts").onclick = () => { if (indSrc && indSrc.symbols.length) openChartWin(indSrc.symbols[0], indSrc); };
 for (const id of ["momGain", "momDays", "momInd"]) $(id).onchange = renderMomentum;
 $("momGain").oninput = renderMomentum;
 for (const id of ["rsMin", "rsInd"]) $(id).onchange = () => { rsShown = 60; renderRs(); };

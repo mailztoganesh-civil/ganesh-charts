@@ -270,13 +270,17 @@
   .brtab th:first-child { background: var(--tint); }
   .brtab td.key { background: var(--tint); font-weight: 600; }
   .lh3 { font-size: 15px; margin: 16px 0 6px; }
-  .hlrow { display: grid; grid-template-columns: 44px 1fr 74px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+  .hlrow { display: grid; grid-template-columns: 62px 1fr 64px 1fr 62px; align-items: center; gap: 6px; margin: 6px 0; }
   .hlbar { height: 14px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
   .hlbar.lo { justify-content: flex-end; } .hlbar i { display: block; height: 100%; }
   .hlbar.lo i { background: var(--clay); } .hlbar.hi i { background: var(--teal); }
   .hllab { text-align: center; font-size: 12px; color: var(--sec); }
-  .hlnum { border: 0; background: none; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 0; cursor: pointer; }
-  .hlnum.lo { color: var(--clay); text-align: right; } .hlnum.hi { color: var(--teal); text-align: left; }
+  .hlnum { border: 1.5px solid currentColor; border-radius: 999px; background: var(--card); font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 6px; cursor: pointer; text-align: center; white-space: nowrap; }
+  .hlnum.lo { color: var(--clay); } .hlnum.hi { color: var(--teal); }
+  .hlnum:active { opacity: 0.6; }
+  .viewc { margin: 6px 0 8px; }
+  .indpick { width: 100%; margin: 4px 0 8px; font-size: 15px; padding: 8px; }
+  #indSel, #hlList { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0; background: var(--tint); }
   .segrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 6px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; }
@@ -360,6 +364,7 @@
     <div id="hlBars"></div>
     <div id="hlList" hidden>
       <div class="brhead"><b id="hlListTitle"></b><button type="button" class="link2" id="hlListClose">Close</button></div>
+      <button type="button" class="vbtn viewc" id="hlCharts">&#9654; View charts</button>
       <div class="bsyms" id="hlSyms"></div>
     </div>
     <h3 class="lh3">How the read has changed</h3>
@@ -379,10 +384,12 @@
   <section class="card" id="indCard" data-tab="market">
     <h2>Where fresh highs cluster</h2>
     <p class="small" id="indNote"></p>
+    <select id="indPick" class="indpick"></select>
     <div id="indList"></div>
     <button type="button" class="link2" id="indMore">Show more industries</button>
     <div id="indSel" hidden>
       <div class="brhead"><b id="indSelTitle"></b><button type="button" class="link2" id="indSelClose">Close</button></div>
+      <button type="button" class="vbtn viewc" id="indCharts">&#9654; View charts</button>
       <div class="bsyms" id="indSyms"></div>
     </div>
     <h3 class="lh3">Broad momentum</h3>
@@ -763,7 +770,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 72 · Breadth ledger: highs vs lows, industries, RS rating</p>
+  <p class="small" style="text-align:center">Version 73 · Breadth ledger: highs vs lows, industries, RS rating</p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -837,8 +844,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=72"></script>
-<script src="app.js?v=72"></script>
+<script src="symbols.js?v=73"></script>
+<script src="app.js?v=73"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
