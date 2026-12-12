@@ -12,6 +12,14 @@ for every symbol in symbols.js and counts, for each of the last ~250 trading day
 
 Writes data/breadth.json (newest day first). For the last 10 days it also keeps the stock
 lists behind the main counts, so the app can open their charts.
+
+Also (like Manas Arora's Breadth Ledger):
+  h1m/l1m, h6m/l6m, h52/l52   stocks trading past their 1-month / 6-month / 52-week high (low),
+                              intraday high/low vs the previous N sessions
+  thU / thD                   "monthly thrust": stocks up / down 25%+ in 20 sessions
+and data/stocks.json for the latest day, one entry per stock: industry, returns over 1-60 days,
+which highs/lows it made today, distance from the 52-week high, and an RS rating 1-99
+(weighted 12-month performance, the latest 3 months counting double, ranked across liquid stocks).
 """
 import json
 import os
@@ -25,9 +33,17 @@ import yfinance as yf
 
 ROOT = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
 OUT = os.path.join(ROOT, "data", "breadth.json")
+OUT_STOCKS = os.path.join(ROOT, "data", "stocks.json")
 BATCH = int(os.environ.get("BATCH", "150"))
 KEEP_DAYS = 250
 LIST_DAYS = 10
+FUND_RE = re.compile(r"ETF|BEES|IETF|BETF|LIQUID|LIQID|GILT|GSEC|NIFTY|SENSEX|^GROWW.|NEXT\d0|NXT\d0|MIDCAP|SMALLCAP|MID150|MID100|SML\d|SC250|MC150|N200|LOWVOL|LOVOL|MOMENTUM|MOM\d|MOMMID|NV20|EQUAL|MON100|MONQ50|MONIFTY|MAFANG|MASPTOP|HNGSNG|QUAL30|QUALITY30|VAL30|TOP\d|ADD$|CASE$|BETA$|INVIT|^GOLD\d|GOLD(BEES|ETF|CASE|BETA|ADD|AXIS|BND|IETF|360|HALF)|^[A-Z]{2,5}GOLD$|^SILVER|SILVER(BEES|ETF|CASE|BETA|ADD|AXIS|BND|IETF|AG|360|TUC)|SLVR$|^(HDFC|ICICI|SBI|MO|ABSL|AONE|IVZ|LICN|GROWW)(BSE|NIF|NIFTY|SML|MID|NEXT|PSU|PVT|QUAL|VALUE|GOLD|SILVER|LOWVOL|MOMENT|SENSEX|BANK|ALPHA|QUALITY|SMALL|PSE|DEFENCE|ENERGY|HEALTH|INFRA|METAL|OILGAS|REALTY|SERVICE|CAPITAL|IPO|MGF|NC|SBELIEF|TOUR|GSEC|10BANK|BANETF|LIQUID|NN50|MSCIN|TMMQ50|TOTAL)", re.I)
+FILERS = set()      # symbols that file results with NSE: always real companies, never funds
+
+
+def is_fund(sym, ind):
+    """Index funds / ETFs are left out of the stock lists and the RS rating: no industry, no NSE results, fund-like name."""
+    return not ind.get(sym) and sym not in FILERS and bool(FUND_RE.search(sym))
 
 
 def load_symbols():
@@ -36,7 +52,7 @@ def load_symbols():
 
 
 def download(symbols):
-    closes, vols = {}, {}
+    closes, vols, highs, lows = {}, {}, {}, {}
     for i in range(0, len(symbols), BATCH):
         chunk = symbols[i:i + BATCH]
         tick = [s + ".NS" for s in chunk]
@@ -58,27 +74,48 @@ def download(symbols):
                     continue
                 closes[s] = sub["Close"]
                 vols[s] = sub["Volume"]
+                highs[s] = sub["High"]
+                lows[s] = sub["Low"]
             except Exception:
                 pass
         print(f"{min(i + BATCH, len(symbols))}/{len(symbols)} downloaded, {len(closes)} with data", flush=True)
         time.sleep(1)
     C = pd.DataFrame(closes).sort_index()
     V = pd.DataFrame(vols).reindex(C.index)
-    C.index = pd.to_datetime(C.index).tz_localize(None).normalize()
-    V.index = C.index
-    C = C[~C.index.duplicated(keep="last")]
-    V = V[~V.index.duplicated(keep="last")]
-    return C, V
+    Hh = pd.DataFrame(highs).reindex(C.index)
+    Ll = pd.DataFrame(lows).reindex(C.index)
+    idx = pd.to_datetime(C.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    idx = idx.normalize()
+    for X in (C, V, Hh, Ll):
+        X.index = idx
+    keep = ~C.index.duplicated(keep="last")
+    return C[keep], V[keep], Hh[keep], Ll[keep]
 
 
-def compute(C, V):
+def compute(C, V, Hh, Ll):
     traded = C.notna() & (V.fillna(0) > 0)
     # drop half-empty rows (holidays / bad Yahoo rows)
     good = traded.sum(axis=1) >= 0.5 * traded.sum(axis=1).max()
-    C, V, traded = C[good], V[good], traded[good]
+    C, V, Hh, Ll, traded = C[good], V[good], Hh[good], Ll[good], traded[good]
+    Hh = Hh.where(Hh.notna(), C)
+    Ll = Ll.where(Ll.notna(), C)
+    # fresh highs / lows: today's intraday high (low) past the previous N sessions' highest high (lowest low)
+    Hf, Lf = Hh.ffill(), Ll.ffill()
+    fresh = {}
+    for key, nwin in (("1m", 21), ("3m", 63), ("6m", 126), ("52", 252)):
+        pmx = Hf.rolling(nwin, min_periods=int(nwin * 0.8)).max().shift(1)
+        pmn = Lf.rolling(nwin, min_periods=int(nwin * 0.8)).min().shift(1)
+        fresh["h" + key] = (Hh > pmx) & traded
+        fresh["l" + key] = (Ll < pmn) & traded
+    fcount = {k: v.sum(axis=1) for k, v in fresh.items()}
     Cf = C.ffill()
     r1 = (C / Cf.shift(1) - 1) * 100
     r5 = (C / Cf.shift(5) - 1) * 100
+    r20 = (C / Cf.shift(20) - 1) * 100
+    thU = ((r20 >= 25) & traded).sum(axis=1)
+    thD = ((r20 <= -25) & traded).sum(axis=1)
     s20 = Cf.rolling(20, min_periods=20).mean()
     s50 = Cf.rolling(50, min_periods=50).mean()
     s200 = Cf.rolling(200, min_periods=200).mean()
@@ -107,6 +144,10 @@ def compute(C, V):
             "a50": cnt(c > s50.loc[d]), "b50": cnt(c <= s50.loc[d]),
             "a200": cnt(c > s200.loc[d]), "b200": cnt(c <= s200.loc[d]),
             "hi52": int(hi.sum()), "lo52": int(lo.sum()),
+            "h1m": int(fcount["h1m"].loc[d]), "l1m": int(fcount["l1m"].loc[d]),
+            "h6m": int(fcount["h6m"].loc[d]), "l6m": int(fcount["l6m"].loc[d]),
+            "h52": int(fcount["h52"].loc[d]), "l52": int(fcount["l52"].loc[d]),
+            "thU": int(thU.loc[d]), "thD": int(thD.loc[d]),
         }
         rows.append(row)
         if d in dates[-LIST_DAYS:]:
@@ -119,7 +160,65 @@ def compute(C, V):
                 "hi52": top(hi, r1.loc[d]),
             }
     rows.reverse()
-    return rows, lists
+    stocks = latest_stocks(C, V, Hh, traded, fresh)
+    return rows, lists, stocks
+
+
+def load_industries():
+    try:
+        d = json.load(open(os.path.join(ROOT, "data", "fundamentals.json"), encoding="utf-8"))["data"]
+        FILERS.update(s for s, v in d.items() if "nseStale" in v or v.get("sales") or v.get("qEps") is not None)
+        return {s: (v.get("industry") or v.get("sector") or "") for s, v in d.items()}
+    except Exception as e:
+        print("no fundamentals.json for industries:", e, file=sys.stderr)
+        return {}
+
+
+def latest_stocks(C, V, Hh, traded, fresh):
+    """One entry per stock for the latest day: returns, today's fresh highs/lows, % off the 52w high, RS 1-99."""
+    ind = load_industries()
+    Cf = C.ffill()
+    d = C.index[-1]
+    last5 = traded.iloc[-5:].any()
+    close = Cf.iloc[-1]
+    def ret(n):
+        return (Cf.iloc[-1] / Cf.iloc[-1 - n] - 1) * 100 if len(Cf) > n else close * float("nan")
+    rets = {n: ret(n) for n in (1, 5, 10, 20, 40, 60)}
+    hi52 = Hh.ffill().iloc[-252:].max()
+    off = (1 - close / hi52) * 100
+    turn = (Cf * V.fillna(0)).iloc[-20:].mean() / 1e7          # avg daily turnover, Rs crore
+    # RS rating: 12-month performance in four quarters, the latest quarter counting double
+    nvalid = C.iloc[-253:].notna().sum()
+    q = [Cf.iloc[-1 - 63 * i] / Cf.iloc[-1 - 63 * (i + 1)] - 1 for i in range(4)] if len(Cf) > 253 else None
+    rs = pd.Series(dtype=float)
+    if q is not None:
+        perf = 2 * q[0] + q[1] + q[2] + q[3]
+        fund = pd.Series([is_fund(c, ind) for c in C.columns], index=C.columns)
+        liquid = last5 & ~fund & (nvalid >= 240) & (turn >= 1) & (close >= 10) & perf.notna()
+        p = perf[liquid]
+        if len(p):
+            rs = (p.rank(pct=True) * 98 + 1).clip(1, 99).round().astype(int)
+    bits = {"1m": 1, "3m": 2, "6m": 4, "52": 8}
+    out = {}
+    for s in C.columns:
+        if not bool(last5.get(s, False)) or pd.isna(close.get(s)) or is_fund(s, ind):
+            continue
+        hb = sum(b for k, b in bits.items() if bool(fresh["h" + k][s].iloc[-1]))
+        lb = sum(b for k, b in bits.items() if bool(fresh["l" + k][s].iloc[-1]))
+        e = {"c": round(float(close[s]), 2), "i": ind.get(s, ""), "t": round(float(turn[s]), 1) if pd.notna(turn[s]) else 0,
+             "off": round(float(off[s]), 1) if pd.notna(off[s]) else None}
+        for n, r in rets.items():
+            v = r.get(s)
+            e["r%d" % n] = round(float(v), 1) if pd.notna(v) else None
+        if hb:
+            e["hb"] = hb
+        if lb:
+            e["lb"] = lb
+        if s in rs.index:
+            e["rs"] = int(rs[s])
+        out[s] = e
+    print(f"stocks.json: {len(out)} stocks, {len(rs)} with an RS rating, latest {d.date()}")
+    return {"d": d.strftime("%Y-%m-%d"), "rsUniverse": int(len(rs)), "s": out}
 
 
 def main():
@@ -128,11 +227,11 @@ def main():
     if limit:
         syms = syms[:limit]
     print(f"{len(syms)} symbols")
-    C, V = download(syms)
+    C, V, Hh, Ll = download(syms)
     if C.empty:
         print("No data downloaded", file=sys.stderr)
         sys.exit(1)
-    rows, lists = compute(C, V)
+    rows, lists, stocks = compute(C, V, Hh, Ll)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     out = {
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -142,6 +241,9 @@ def main():
     }
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
+    stocks["updated"] = out["updated"]
+    with open(OUT_STOCKS, "w", encoding="utf-8") as f:
+        json.dump(stocks, f, separators=(",", ":"))
     print(f"Wrote {OUT}: {len(rows)} days, latest {rows[0]['d'] if rows else '-'}")
 
 

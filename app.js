@@ -5066,6 +5066,7 @@ async function loadBreadth(force) {
     BREADTH = res.ok ? await res.json() : null;
   } catch { BREADTH = null; }
   renderBreadth();
+  if (typeof renderLedger === "function" && $("hlCard")) renderLedger();
 }
 const brPct = (a, b) => (a + b) ? Math.round(a / (a + b) * 100) : 0;
 function renderBreadth() {
@@ -5131,6 +5132,7 @@ function renderBreadth() {
   });
   $("brMore").hidden = brShown >= R.length;
 }
+
 function drawBreadthChart() {
   const cv = $("brChart"), R = (BREADTH.rows || []).slice(0, 60).reverse();
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = 150;
@@ -5192,9 +5194,224 @@ $("brOpen").onclick = () => { if (brSel && brSel.syms.length) openChartWin(brSel
 $("brPdf").onclick = () => { if (brSel && brSel.syms.length) makeWlPdf([{ name: brSel.title, symbols: brSel.syms }]); };
 $("brListClose").onclick = () => { $("brList").hidden = true; };
 $("brMore").onclick = () => { brShown += 30; renderBreadth(); };
-$("brRefresh").onclick = () => loadBreadth(true);
+$("brRefresh").onclick = () => { loadBreadth(true); if (typeof loadStocks === "function") loadStocks(true); };
 window.addEventListener("resize", () => { if (BREADTH && BREADTH.rows && BREADTH.rows.length) drawBreadthChart(); });
 loadBreadth();
+
+/* ───────── Breadth ledger (like Manas Arora's): fresh highs vs lows, 60-session heatmap, monthly thrust,
+ * industries where highs cluster, broad momentum, RS rating 1–99. Data: data/breadth.json + data/stocks.json,
+ * both written every weekday evening by the "Update market breadth" GitHub action. ───────── */
+let STOCKS = null, hlWin = "1m", hlRange = 63, indShown = 15, rsShown = 60;
+async function loadStocks(force) {
+  try {
+    const res = await fetch(`data/stocks.json${force ? `?t=${Date.now()}` : ""}`, { cache: "no-cache" });
+    STOCKS = res.ok ? await res.json() : null;
+  } catch { STOCKS = null; }
+  renderLedger();
+}
+const LEDGER_WIN = { "1m": ["h1m", "l1m", "1-month"], "6m": ["h6m", "l6m", "6-month"], "52": ["h52", "l52", "52-week"] };
+const BITS = { "1m": 1, "3m": 2, "6m": 4, "52": 8 };
+function stockList(title, arr, fmt, day) {
+  // arr: [[symbol, value]] → a chart-window source
+  const syms = arr.map(x => x[0]), m = new Map(arr);
+  return { kind: "list", name: title, symbols: syms, item: sym => ({ symbol: sym, addedOn: day || (STOCKS && STOCKS.d), note: `${title}: ${fmt(m.get(sym))}` }) };
+}
+function fillChips(box, title, arr, fmt, limit) {
+  box.innerHTML = "";
+  const src = stockList(title, arr, fmt);
+  arr.slice(0, limit || arr.length).forEach(([s, v]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = `${s} ${fmt(v)}`;
+    b.onclick = () => openChartWin(s, src); box.appendChild(b);
+  });
+  return src;
+}
+function ledgerStocks(pred) {
+  if (!STOCKS || !STOCKS.s) return [];
+  return Object.entries(STOCKS.s).filter(([s, e]) => pred(e, s));
+}
+function renderLedger() {
+  const R = BREADTH && Array.isArray(BREADTH.rows) ? BREADTH.rows.filter(r => r.h1m != null) : [];
+  const has = R.length > 0;
+  for (const id of ["hlCard", "indCard", "rsCard"]) $(id).classList.toggle("ledgerEmpty", !has && id === "hlCard");
+  if (!has) {
+    $("hlNote").textContent = "Highs / lows data arrives with the next “Update market breadth” run on GitHub (every weekday evening).";
+    $("hlBars").innerHTML = ""; $("heat").innerHTML = ""; $("thrTiles").innerHTML = "";
+  } else {
+    renderHlBars(R); drawHlChart(R); renderHeat(R); if (!$("hlTabWrap").hidden) renderHlTable(R);
+  }
+  renderIndustries(); renderMomentum(); renderRs();
+}
+function renderHlBars(R) {
+  const t = R[0];
+  $("hlNote").textContent = `${fmtD(t.d)} · stocks trading past their 1-month, 6-month and 52-week high (right, teal) or low (left, clay), on the intraday high / low. Tap a number for the stocks.`;
+  const box = $("hlBars"); box.innerHTML = "";
+  const mx = Math.max(1, ...["1m", "6m", "52"].flatMap(w => [t[LEDGER_WIN[w][0]], t[LEDGER_WIN[w][1]]]));
+  for (const w of ["1m", "6m", "52"]) {
+    const [hk, lk, name] = LEDGER_WIN[w], h = t[hk], l = t[lk];
+    const row = document.createElement("div"); row.className = "hlrow";
+    row.innerHTML = `<button type="button" class="hlnum lo"></button><div class="hlbar lo"><i></i></div><span class="hllab"></span><div class="hlbar hi"><i></i></div><button type="button" class="hlnum hi"></button>`;
+    row.querySelector(".hllab").textContent = name;
+    row.querySelector(".hlbar.lo i").style.width = `${l / mx * 100}%`;
+    row.querySelector(".hlbar.hi i").style.width = `${h / mx * 100}%`;
+    const bl = row.querySelector(".hlnum.lo"), bh = row.querySelector(".hlnum.hi");
+    bl.textContent = l; bh.textContent = h;
+    const open = (bitKey, isHigh) => {
+      const arr = ledgerStocks(e => ((isHigh ? e.hb : e.lb) || 0) & BITS[bitKey]).map(([s, e]) => [s, e.r1]).sort((a, b) => isHigh ? b[1] - a[1] : a[1] - b[1]);
+      showLedgerList(`${name} ${isHigh ? "highs" : "lows"} (${fmtD(STOCKS ? STOCKS.d : t.d)})`, arr, v => `${v >= 0 ? "+" : ""}${v}%`);
+    };
+    bh.onclick = () => open(w, true); bl.onclick = () => open(w, false);
+    box.appendChild(row);
+  }
+}
+function showLedgerList(title, arr, fmt) {
+  $("hlListTitle").textContent = `${title} · ${arr.length} stock${arr.length === 1 ? "" : "s"}`;
+  fillChips($("hlSyms"), title, arr, fmt);
+  $("hlList").hidden = false;
+  if (!STOCKS) $("hlListTitle").textContent += " — stock list arrives with the next breadth run";
+  $("hlList").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function drawHlChart(R) {
+  const cv = $("hlChart"), D = R.slice(0, hlRange).reverse(), [hk, lk, name] = LEDGER_WIN[hlWin];
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = 170;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const L = 34, Rr = W - 8, T = 8, B = H - 18;
+  const mx = Math.max(5, ...D.map(r => Math.max(r[hk], r[lk])));
+  const X = i => L + (D.length > 1 ? i / (D.length - 1) : 0.5) * (Rr - L), Y = v => B - v / mx * (B - T);
+  ctx.font = "10px -apple-system, Helvetica, Arial, sans-serif"; ctx.fillStyle = cssVar("--sec", "#6B7280"); ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let g = 0; g <= 4; g++) { const v = Math.round(mx * g / 4); ctx.strokeStyle = cssVar("--line", "#EEF0F4"); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(Rr, Y(v)); ctx.stroke(); ctx.fillText(v, L - 4, Y(v)); }
+  if (D.length) { ctx.textBaseline = "top"; ctx.textAlign = "left"; ctx.fillText(fmtD(D[0].d), L, B + 4); ctx.textAlign = "right"; ctx.fillText(fmtD(D[D.length - 1].d), Rr, B + 4); }
+  const line = (key, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); D.forEach((r, i) => i ? ctx.lineTo(X(i), Y(r[key])) : ctx.moveTo(X(i), Y(r[key]))); ctx.stroke(); };
+  line(lk, cssVar("--clay", "#B4532A")); line(hk, cssVar("--teal", "#0F766E"));
+  const cap = i => { const r = D[i]; $("hlCap").textContent = `${fmtD(r.d)}: ${r[hk]} ${name} highs · ${r[lk]} ${name} lows${r[hk] > r[lk] ? " — highs lead" : r[lk] > r[hk] ? " — lows lead" : ""}`; };
+  $("hlCap").textContent = `${name} highs (teal) vs lows (clay), last ${D.length} sessions. Highs leading lows and rising = broad strength. Tap for a day.`;
+  cv.onpointerdown = e => {
+    const rect = cv.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.round((e.clientX - rect.left - L) / ((Rr - L) / Math.max(1, D.length - 1)))));
+    drawHlChart(R); ctx.strokeStyle = "#9CA3AF"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(i), T); ctx.lineTo(X(i), B); ctx.stroke(); cap(i);
+  };
+}
+function renderHlTable(R) {
+  const tb = $("hlTable"); tb.innerHTML = "";
+  const head = tb.insertRow();
+  for (const h of ["Date", "1M highs", "1M lows", "6M highs", "6M lows", "52W highs", "52W lows", "Thrust"]) { const th = document.createElement("th"); th.textContent = h; head.appendChild(th); }
+  R.slice(0, hlRange).forEach(r => {
+    const tr = tb.insertRow();
+    const c = (v, cls) => { const td = tr.insertCell(); td.textContent = v; if (cls) td.className = cls; };
+    c(fmtD(r.d));
+    for (const [h, l] of [[r.h1m, r.l1m], [r.h6m, r.l6m], [r.h52, r.l52]]) { c(h, h > l ? "up" : ""); c(l, l > h ? "down" : ""); }
+    const th = r.thU - r.thD; c(`${th > 0 ? "+" : ""}${th}`, th > 0 ? "up" : th < 0 ? "down" : "");
+  });
+}
+function renderHeat(R) {
+  const D = R.slice(0, 60).reverse(), box = $("heat"); box.innerHTML = "";
+  const tealRgb = cssVar("--tealRgb", "15,118,110"), clayRgb = cssVar("--clayRgb", "180,83,42");
+  D.forEach(r => {
+    const net = (r.h1m - r.l1m) / Math.max(1, r.n) * 100;           // net 1-month highs, % of stocks
+    const a = Math.min(1, Math.abs(net) / 8) * 0.85 + 0.12;
+    const b = document.createElement("button"); b.type = "button"; b.className = "hcell";
+    b.style.background = Math.abs(net) < 0.3 ? "var(--line)" : `rgba(${net > 0 ? tealRgb : clayRgb},${a.toFixed(2)})`;
+    b.title = fmtD(r.d);
+    b.onclick = () => { box.querySelectorAll(".hcell.sel").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+      const th = r.thU - r.thD;
+      $("heatCap").textContent = `${fmtD(r.d)}: ${r.h1m} one-month highs vs ${r.l1m} lows (net ${net >= 0 ? "+" : ""}${net.toFixed(1)}% of ${r.n}) · 52-week ${r.h52} / ${r.l52} · thrust ${th >= 0 ? "+" : ""}${th}`; };
+    box.appendChild(b);
+  });
+  $("heatCap").textContent = `Oldest → newest, ${D.length} sessions. Teal = more stocks at fresh 1-month highs than lows (broad strength); clay = more lows (broad weakness); darker = stronger. Tap a day.`;
+  const t = R[0], th = t.thU - t.thD, tiles = $("thrTiles"); tiles.innerHTML = "";
+  const tile = (label, val, sub, cls) => { const d = document.createElement("div"); d.className = "brtile"; d.innerHTML = "<small></small><b></b><span></span>"; d.querySelector("small").textContent = label; d.querySelector("b").textContent = val; const s = d.querySelector("span"); s.textContent = sub; if (cls) s.className = cls; tiles.appendChild(d); };
+  const avg = R.slice(0, 20).reduce((a, r) => a + r.thU - r.thD, 0) / Math.min(20, R.length);
+  tile("Monthly thrust", `${th > 0 ? "+" : ""}${th}`, `20-day avg ${avg >= 0 ? "+" : ""}${avg.toFixed(0)}`, th > 0 ? "up" : th < 0 ? "down" : "");
+  tile("Up 25%+ in 20 days", t.thU, "stocks", "up");
+  tile("Down 25%+ in 20 days", t.thD, "stocks", "down");
+}
+function industryStats() {
+  const by = new Map();
+  for (const [s, e] of ledgerStocks(e => e.i)) {
+    if (!by.has(e.i)) by.set(e.i, []);
+    by.get(e.i).push([s, e]);
+  }
+  return [...by.entries()].filter(([, a]) => a.length >= 3);
+}
+function fillIndSelects() {
+  const names = industryStats().map(([i]) => i).sort();
+  for (const id of ["momInd", "rsInd"]) {
+    const sel = $(id), cur = sel.value; sel.innerHTML = "";
+    const o = document.createElement("option"); o.value = ""; o.textContent = "All industries"; sel.appendChild(o);
+    for (const n of names) { const op = document.createElement("option"); op.value = n; op.textContent = n; sel.appendChild(op); }
+    if (names.includes(cur)) sel.value = cur;
+  }
+}
+function barRow(box, label, sub, a, b, onclick) {
+  const row = document.createElement("button"); row.type = "button"; row.className = "indrow";
+  row.innerHTML = `<span class="indname"><b></b><small></small></span><span class="indbars"><i class="d"></i><i class="p"></i></span><span class="indpct"></span>`;
+  row.querySelector("b").textContent = label; row.querySelector("small").textContent = sub;
+  row.querySelector("i.d").style.width = `${a}%`; row.querySelector("i.p").style.width = `${Math.max(0, b - a)}%`;
+  row.querySelector(".indpct").textContent = Math.round(a) === Math.round(b) ? `${Math.round(a)}%` : `${Math.round(a)}% · ${Math.round(b)}%`;
+  row.onclick = onclick; box.appendChild(row);
+}
+function renderIndustries() {
+  const box = $("indList"); box.innerHTML = "";
+  if (!STOCKS) { $("indNote").textContent = "Industry data arrives with the next “Update market breadth” run on GitHub."; $("indMore").hidden = true; return; }
+  fillIndSelects();
+  const st = industryStats().map(([i, a]) => {
+    const h3 = a.filter(([, e]) => (e.hb || 0) & (BITS["3m"] | BITS["6m"] | BITS["52"])).length;     // a 6M / 52W high is also a 3M high
+    const h1 = a.filter(([, e]) => e.hb).length;
+    return { i, n: a.length, p3: h3 / a.length * 100, p1: h1 / a.length * 100, a };
+  }).filter(x => x.p1 > 0).sort((x, y) => y.p3 - x.p3 || y.p1 - x.p1);
+  $("indNote").textContent = `${fmtD(STOCKS.d)} · industries with 3+ stocks, ranked by the share at a 3-month high (dark) and a 1-month high (pale). Tap one for its stocks at fresh highs.`;
+  st.slice(0, indShown).forEach(x => barRow(box, x.i, `${x.n} stocks`, x.p3, x.p1, () => {
+    const arr = x.a.filter(([, e]) => e.hb).map(([s, e]) => [s, e.r1]).sort((p, q) => q[1] - p[1]);
+    $("indSelTitle").textContent = `${x.i} · at fresh highs today (${arr.length} of ${x.n})`;
+    fillChips($("indSyms"), `${x.i} highs`, arr, v => `${v >= 0 ? "+" : ""}${v}%`); $("indSel").hidden = false;
+  }));
+  if (!st.length) box.textContent = "No industry has stocks at fresh highs today.";
+  $("indMore").hidden = st.length <= indShown;
+}
+function renderMomentum() {
+  if (!STOCKS) { $("momNote").textContent = ""; $("momSyms").innerHTML = ""; $("momIndList").innerHTML = ""; return; }
+  const gain = parseFloat($("momGain").value) || 0, days = $("momDays").value, key = "r" + days, ind = $("momInd").value;
+  const pass = e => e[key] != null && e[key] >= gain && e.t >= 1;
+  const arr = ledgerStocks((e) => pass(e) && (!ind || e.i === ind)).map(([s, e]) => [s, e[key]]).sort((a, b) => b[1] - a[1]);
+  $("momNote").textContent = `${arr.length} stock${arr.length === 1 ? "" : "s"} up ${gain}%+ in ${days} trading days${ind ? ` in ${ind}` : ""} (turnover ₹1 Cr+/day). Tap to open charts.`;
+  fillChips($("momSyms"), `Up ${gain}%+ in ${days}d`, arr, v => `+${v}%`, 150);
+  const box = $("momIndList"); box.innerHTML = "";
+  const st = industryStats().map(([i, a]) => ({ i, n: a.length, k: a.filter(([, e]) => pass(e)).length })).filter(x => x.k).map(x => ({ ...x, p: x.k / x.n * 100 })).sort((x, y) => y.p - x.p).slice(0, 12);
+  st.forEach(x => barRow(box, x.i, `${x.k} of ${x.n}`, x.p, x.p, () => { $("momInd").value = x.i; renderMomentum(); $("momSyms").scrollIntoView({ behavior: "smooth", block: "nearest" }); }));
+}
+function renderRs() {
+  if (!STOCKS) { $("rsNote").textContent = "RS ratings arrive with the next “Update market breadth” run on GitHub."; $("rsSyms").innerHTML = ""; $("rsMore").hidden = true; return; }
+  const min = parseInt($("rsMin").value) || 1, ind = $("rsInd").value;
+  const arr = ledgerStocks(e => e.rs >= min && (!ind || e.i === ind)).map(([s, e]) => [s, e.rs]).sort((a, b) => b[1] - a[1]);
+  $("rsNote").textContent = `${fmtD(STOCKS.d)} · ${arr.length} stock${arr.length === 1 ? "" : "s"} rated ${min}+${ind ? ` in ${ind}` : ""}, of ${STOCKS.rsUniverse} rated (liquid stocks with a year of history). 99 = beat 99% of them over 12 months, the latest 3 months counting double. My own rebuild from NSE prices — close to MarketSmith’s idea, not identical.`;
+  fillChips($("rsSyms"), `RS ${min}+${ind ? " · " + ind : ""}`, arr, v => `RS ${v}`, rsShown);
+  $("rsMore").hidden = arr.length <= rsShown;
+}
+$("hlWin").onclick = e => { const b = e.target.closest("button[data-w]"); if (!b) return; hlWin = b.dataset.w; $("hlWin").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); renderLedger(); };
+$("hlRange").onclick = e => { const b = e.target.closest("button[data-r]"); if (!b) return; hlRange = +b.dataset.r; $("hlRange").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); renderLedger(); };
+$("hlDays").onclick = () => { const w = $("hlTabWrap"); w.hidden = !w.hidden; $("hlDays").textContent = w.hidden ? "Show day by day" : "Hide day by day"; renderLedger(); };
+$("hlListClose").onclick = () => { $("hlList").hidden = true; };
+$("indMore").onclick = () => { indShown += 20; renderIndustries(); };
+$("indSelClose").onclick = () => { $("indSel").hidden = true; };
+for (const id of ["momGain", "momDays", "momInd"]) $(id).onchange = renderMomentum;
+$("momGain").oninput = renderMomentum;
+for (const id of ["rsMin", "rsInd"]) $(id).onchange = () => { rsShown = 60; renderRs(); };
+$("rsMore").onclick = () => { rsShown += 100; renderRs(); };
+window.addEventListener("resize", () => { if (BREADTH) renderLedger(); });
+// show each stock's RS rating in every scanner's results
+{
+  const base = scanRowEl;
+  scanRowEl = function (r) {
+    const row = base(r);
+    const e = STOCKS && STOCKS.s && STOCKS.s[r.symbol];
+    if (e && e.rs && row) {
+      const tg = row.querySelector(".itags, .vtags") || row;
+      const sp = document.createElement("span"); sp.className = "tag" + (e.rs >= 80 ? " ib" : ""); sp.textContent = `RS ${e.rs}`;
+      tg.appendChild(sp);
+    }
+    return row;
+  };
+}
+loadStocks();
 
 
 /* ───────── Layout: bottom tab bar (Market · Scanner · Watchlists · Charts PDF) + light / dark mode ───────── */

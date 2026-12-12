@@ -38,11 +38,11 @@ jobs:
           mkdir -p scripts
           if [ "$SCRIPT" != "scripts/fetch_breadth.py" ]; then cp "$SCRIPT" scripts/fetch_breadth.py; fi
           python scripts/fetch_breadth.py
-      - name: Commit data/breadth.json
+      - name: Commit data/breadth.json + data/stocks.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/breadth.json
+          git add data/breadth.json data/stocks.json
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Update breadth $(date -u +%Y-%m-%d)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 10; done

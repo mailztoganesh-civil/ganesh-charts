@@ -14,11 +14,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ganesh Charts">
 <style>
-  :root { --navy: #4C1D95; --blue: #6D28D9; --line: #E6E1F0; --sec: #6B6680; --bg: #F3EFFA; --green: #12A647; --red: #E62E2E;
+  :root { --teal: #0F766E; --clay: #B4532A; --tealRgb: 15,118,110; --clayRgb: 180,83,42; --navy: #4C1D95; --blue: #6D28D9; --line: #E6E1F0; --sec: #6B6680; --bg: #F3EFFA; --green: #12A647; --red: #E62E2E;
     --card: #fff; --ink: #111; --ink2: #333; --tint: #F5F0FE; --bar: rgba(255,255,255,.94); --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08); color-scheme: light; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --navy: #2A1458; --blue: #8B5CF6; --line: #2E2840; --sec: #A49DB8; --bg: #110D1A; --green: #34C46A; --red: #FF5A5A;
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90; --navy: #2A1458; --blue: #8B5CF6; --line: #2E2840; --sec: #A49DB8; --bg: #110D1A; --green: #34C46A; --red: #FF5A5A;
     --card: #1A1526; --ink: #ECE8F4; --ink2: #C9C2D8; --tint: #241C36; --bar: rgba(26,21,38,.94); --shadow: none; color-scheme: dark; } }
-  :root[data-theme="dark"] { --navy: #2A1458; --blue: #8B5CF6; --line: #2E2840; --sec: #A49DB8; --bg: #110D1A; --green: #34C46A; --red: #FF5A5A;
+  :root[data-theme="dark"] { --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90; --navy: #2A1458; --blue: #8B5CF6; --line: #2E2840; --sec: #A49DB8; --bg: #110D1A; --green: #34C46A; --red: #FF5A5A;
     --card: #1A1526; --ink: #ECE8F4; --ink2: #C9C2D8; --tint: #241C36; --bar: rgba(26,21,38,.94); --shadow: none; color-scheme: dark; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -269,6 +269,29 @@
   .brtab th:first-child, .brtab td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
   .brtab th:first-child { background: var(--tint); }
   .brtab td.key { background: var(--tint); font-weight: 600; }
+  .lh3 { font-size: 15px; margin: 16px 0 6px; }
+  .hlrow { display: grid; grid-template-columns: 44px 1fr 74px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+  .hlbar { height: 14px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
+  .hlbar.lo { justify-content: flex-end; } .hlbar i { display: block; height: 100%; }
+  .hlbar.lo i { background: var(--clay); } .hlbar.hi i { background: var(--teal); }
+  .hllab { text-align: center; font-size: 12px; color: var(--sec); }
+  .hlnum { border: 0; background: none; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 0; cursor: pointer; }
+  .hlnum.lo { color: var(--clay); text-align: right; } .hlnum.hi { color: var(--teal); text-align: left; }
+  .segrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; }
+  .seg button.on { background: var(--blue); color: #fff; }
+  #hlChart { width: 100%; height: 170px; display: block; touch-action: pan-y; }
+  .heat { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+  .hcell { aspect-ratio: 1.6; border: 0; border-radius: 3px; padding: 0; cursor: pointer; }
+  .hcell.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .indrow { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 74px; gap: 8px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; padding: 7px 0; cursor: pointer; }
+  .indname { display: flex; flex-direction: column; min-width: 0; } .indname b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .indname small { color: var(--sec); font-size: 11px; }
+  .indbars { height: 12px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
+  .indbars i.d { background: var(--teal); } .indbars i.p { background: var(--teal); opacity: 0.35; }
+  .indpct { font-size: 12px; text-align: right; color: var(--sec); font-variant-numeric: tabular-nums; }
+  .momctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0; font-size: 14px; }
+  .momctl input { width: 64px; } .momctl select { max-width: 220px; }
   .brtab td small { font-size: 10px; font-weight: 400; margin-left: 4px; }
   .brtab td small.pct { color: var(--sec); }
   .brtab button { font: inherit; color: var(--blue); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -329,6 +352,60 @@
       <button type="button" class="wbtn primary" id="brOpen">Open charts</button>
       <button type="button" class="wbtn" id="brPdf">Make PDF</button>
     </div>
+  </section>
+
+  <section class="card" id="hlCard" data-tab="market">
+    <div class="brhead"><h2>Fresh highs vs lows</h2></div>
+    <p class="small" id="hlNote"></p>
+    <div id="hlBars"></div>
+    <div id="hlList" hidden>
+      <div class="brhead"><b id="hlListTitle"></b><button type="button" class="link2" id="hlListClose">Close</button></div>
+      <div class="bsyms" id="hlSyms"></div>
+    </div>
+    <h3 class="lh3">How the read has changed</h3>
+    <div class="segrow"><span class="seg" id="hlWin"><button type="button" data-w="1m" class="on">1 month</button><button type="button" data-w="6m">6 months</button><button type="button" data-w="52">52 weeks</button></span>
+      <span class="seg" id="hlRange"><button type="button" data-r="63" class="on">3M</button><button type="button" data-r="126">6M</button><button type="button" data-r="250">1Y</button></span></div>
+    <canvas id="hlChart" role="img" aria-label="Fresh highs and lows over time"></canvas>
+    <p class="small" id="hlCap"></p>
+    <button type="button" class="link2" id="hlDays">Show day by day</button>
+    <div class="brwrap" id="hlTabWrap" hidden><table class="brtab" id="hlTable"></table></div>
+    <h3 class="lh3">The last 60 sessions</h3>
+    <div class="heat" id="heat"></div>
+    <p class="small" id="heatCap"></p>
+    <div class="brtiles" id="thrTiles"></div>
+    <p class="small">Monthly thrust = stocks up 25%+ in 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad, a good time to press; negative = sit on your hands.</p>
+  </section>
+
+  <section class="card" id="indCard" data-tab="market">
+    <h2>Where fresh highs cluster</h2>
+    <p class="small" id="indNote"></p>
+    <div id="indList"></div>
+    <button type="button" class="link2" id="indMore">Show more industries</button>
+    <div id="indSel" hidden>
+      <div class="brhead"><b id="indSelTitle"></b><button type="button" class="link2" id="indSelClose">Close</button></div>
+      <div class="bsyms" id="indSyms"></div>
+    </div>
+    <h3 class="lh3">Broad momentum</h3>
+    <div class="momctl">
+      <label>Up at least <input type="number" id="momGain" value="20" min="0" step="5"> %</label>
+      <label>in <select id="momDays"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="40">40</option><option value="60">60</option></select> trading days</label>
+      <label><select id="momInd"></select></label>
+    </div>
+    <p class="small" id="momNote"></p>
+    <div class="bsyms" id="momSyms"></div>
+    <p class="small" style="margin-top:10px">Industries by the share of their stocks that pass (tap to filter):</p>
+    <div id="momIndList"></div>
+  </section>
+
+  <section class="card" id="rsCard" data-tab="market">
+    <h2>RS rating <span class="small">1–99</span></h2>
+    <div class="momctl">
+      <label>Rating at least <input type="number" id="rsMin" value="90" min="1" max="99"></label>
+      <label><select id="rsInd"></select></label>
+    </div>
+    <p class="small" id="rsNote"></p>
+    <div class="bsyms" id="rsSyms"></div>
+    <button type="button" class="link2" id="rsMore">Show more</button>
   </section>
 
   <section class="card" id="vcpCard" data-tab="scan">
@@ -686,7 +763,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 71 · First base after the turn</p>
+  <p class="small" style="text-align:center">Version 72 · Breadth ledger: highs vs lows, industries, RS rating</p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -760,8 +837,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=71"></script>
-<script src="app.js?v=71"></script>
+<script src="symbols.js?v=72"></script>
+<script src="app.js?v=72"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
