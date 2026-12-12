@@ -292,7 +292,7 @@
   .indrow { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 74px; gap: 8px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; padding: 7px 0; cursor: pointer; }
   .indname { display: flex; flex-direction: column; min-width: 0; } .indname b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .indname small { color: var(--sec); font-size: 11px; }
   .indbars { height: 12px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
-  .indbars i.d { background: var(--teal); } .indbars i.p { background: var(--teal); opacity: 0.35; }
+  .indbars i.d { background: var(--teal); } .indbars i.was { background: var(--sec); opacity: 0.45; } .indbars i.p { background: var(--teal); opacity: 0.35; }
   .indpct { font-size: 12px; text-align: right; color: var(--sec); font-variant-numeric: tabular-nums; }
   .momctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0; font-size: 14px; }
   .momctl input { width: 64px; } .momctl select { max-width: 220px; }
@@ -392,6 +392,10 @@
       <button type="button" class="vbtn viewc" id="indCharts">&#9654; View charts</button>
       <div class="bsyms" id="indSyms"></div>
     </div>
+    <h3 class="lh3">Improving industries (turnaround)</h3>
+    <div class="momctl"><label>Above-50-day share up at least <select id="turnGain"><option value="10">10</option><option value="15" selected>15</option><option value="20">20</option><option value="30">30</option></select> points in 20 sessions</label></div>
+    <p class="small" id="turnNote"></p>
+    <div id="turnList"></div>
     <h3 class="lh3">Broad momentum</h3>
     <div class="momctl">
       <label>Up at least <input type="number" id="momGain" value="20" min="0" step="5"> %</label>
@@ -770,7 +774,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 73 · Breadth ledger: highs vs lows, industries, RS rating</p>
+  <p class="small" style="text-align:center">Version 74 · Breadth ledger: highs vs lows, industries, RS rating</p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -844,8 +848,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=73"></script>
-<script src="app.js?v=73"></script>
+<script src="symbols.js?v=74"></script>
+<script src="app.js?v=74"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

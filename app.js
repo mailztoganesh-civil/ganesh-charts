@@ -5239,7 +5239,7 @@ function renderLedger() {
   } else {
     renderHlBars(R); drawHlChart(R); renderHeat(R); if (!$("hlTabWrap").hidden) renderHlTable(R);
   }
-  renderIndustries(); renderMomentum(); renderRs();
+  renderIndustries(); renderTurns(); renderMomentum(); renderRs();
 }
 function renderHlBars(R) {
   const t = R[0];
@@ -5384,6 +5384,32 @@ function fillIndPick() {
   const o = document.createElement("option"); o.value = ""; o.textContent = `Pick any industry (${names.length})`; sel.appendChild(o);
   for (const [n, k] of names) { const op = document.createElement("option"); op.value = n; op.textContent = `${n} (${k})`; sel.appendChild(op); }
 }
+function renderTurns() {
+  const box = $("turnList"); if (!box) return; box.innerHTML = "";
+  const I = STOCKS && STOCKS.ind;
+  if (!I || !I._market) { $("turnNote").textContent = "Arrives with the next \u201CUpdate market breadth\u201D run on GitHub."; return; }
+  const m = I._market, minGain = parseInt($("turnGain").value) || 15;
+  const st = Object.entries(I).filter(([k]) => k !== "_market").map(([i, x]) => ({ i, ...x, gain: x.a50 - x.a50p, rel: x.r20 - m.r20 }))
+    // weak for months (lagging the market over 6 months, or mostly below the 50-day 20 sessions ago) …
+    .filter(x => x.r126p < m.r126 || x.a50p <= 40)
+    // … and now turning: many more stocks back above the 50-day, and beating the market over 20 days
+    .filter(x => x.gain >= minGain && x.rel > 0)
+    .map(x => ({ ...x, score: x.gain + 2 * x.rel, stage: x.a50 >= 60 && x.a200 > x.a200p ? "Turn confirmed" : "Early turn" }))
+    .sort((a, b) => b.score - a.score);
+  $("turnNote").textContent = `${fmtD(STOCKS.d)} \u00B7 ${st.length} industr${st.length === 1 ? "y" : "ies"} that were weak (lagging the market over 6 months, or mostly below the 50-day) and are now turning up: share above the 50-day up ${minGain}+ points in 20 sessions and beating the market (median +${m.r20}% in 20 days). Grey = 20 sessions ago, teal = the gain. Tap for its stocks.`;
+  st.slice(0, 20).forEach(x => {
+    const row = document.createElement("button"); row.type = "button"; row.className = "indrow";
+    row.innerHTML = `<span class="indname"><b></b><small></small></span><span class="indbars"><i class="was"></i><i class="d"></i></span><span class="indpct"></span>`;
+    row.querySelector("b").textContent = x.i;
+    row.querySelector("small").textContent = `${x.stage} \u00B7 20d ${x.r20 >= 0 ? "+" : ""}${x.r20}% \u00B7 6M ${x.r126 >= 0 ? "+" : ""}${x.r126}% \u00B7 ${x.n} stocks`;
+    row.querySelector("i.was").style.width = `${x.a50p}%`; row.querySelector("i.d").style.width = `${x.gain}%`;
+    row.querySelector(".indpct").textContent = `${x.a50p}% \u2192 ${x.a50}%`;
+    if (x.stage === "Turn confirmed") row.querySelector("small").classList.add("up");
+    row.onclick = () => openIndustry(x.i);
+    box.appendChild(row);
+  });
+  if (!st.length) box.textContent = "No turnaround industries right now \u2014 try a smaller gain.";
+}
 function renderMomentum() {
   if (!STOCKS) { $("momNote").textContent = ""; $("momSyms").innerHTML = ""; $("momIndList").innerHTML = ""; return; }
   const gain = parseFloat($("momGain").value) || 0, days = $("momDays").value, key = "r" + days, ind = $("momInd").value;
@@ -5409,6 +5435,7 @@ $("hlDays").onclick = () => { const w = $("hlTabWrap"); w.hidden = !w.hidden; $(
 $("hlListClose").onclick = () => { $("hlList").hidden = true; };
 $("indMore").onclick = () => { indShown += 20; renderIndustries(); };
 $("indSelClose").onclick = () => { $("indSel").hidden = true; };
+$("turnGain").onchange = renderTurns;
 $("indPick").onchange = () => { if ($("indPick").value) openIndustry($("indPick").value); };
 $("hlCharts").onclick = () => { if (hlSrc && hlSrc.symbols.length) openChartWin(hlSrc.symbols[0], hlSrc); };
 $("indCharts").onclick = () => { if (indSrc && indSrc.symbols.length) openChartWin(indSrc.symbols[0], indSrc); };

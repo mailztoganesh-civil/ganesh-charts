@@ -233,8 +233,44 @@ def latest_stocks(C, V, Hh, traded, fresh):
         if s in rs.index:
             e["rs"] = int(rs[s])
         out[s] = e
-    print(f"stocks.json: {len(out)} stocks, {len(rs)} with an RS rating, latest {d.date()}")
-    return {"d": d.strftime("%Y-%m-%d"), "rsUniverse": int(len(rs)), "s": out}
+    inds = industry_turns(C, Cf, out, ind)
+    print(f"stocks.json: {len(out)} stocks, {len(rs)} with an RS rating, {len(inds)} industries, latest {d.date()}")
+    return {"d": d.strftime("%Y-%m-%d"), "rsUniverse": int(len(rs)), "s": out, "ind": inds}
+
+
+def industry_turns(C, Cf, out, ind):
+    """Per industry (3+ stocks): share above the 50 / 200-day average now and 20 sessions ago, median returns.
+    The app uses it to spot improving (turnaround) industries: weak for months, now turning up."""
+    s50 = Cf.rolling(50, min_periods=50).mean()
+    s200 = Cf.rolling(200, min_periods=200).mean()
+    above50_now = Cf.iloc[-1] > s50.iloc[-1]
+    above50_then = Cf.iloc[-21] > s50.iloc[-21]
+    above200_now = Cf.iloc[-1] > s200.iloc[-1]
+    above200_then = Cf.iloc[-21] > s200.iloc[-21]
+    def r(n, at=-1):
+        return (Cf.iloc[at] / Cf.iloc[at - n] - 1) * 100
+    r20, r126, r126_then = r(20), r(126), r(126, -21)
+    members = {}
+    for sym, e in out.items():
+        if e.get("i") and e.get("t", 0) >= 0.5:
+            members.setdefault(e["i"], []).append(sym)
+    allsyms = [s for a in members.values() for s in a]
+    mkt = {"r20": float(r20[allsyms].median()), "r126": float(r126[allsyms].median())}
+    res = {}
+    for name, syms in members.items():
+        if len(syms) < 3:
+            continue
+        pct = lambda m: round(float(m[syms].mean()) * 100)
+        res[name] = {
+            "n": len(syms),
+            "a50": pct(above50_now), "a50p": pct(above50_then),
+            "a200": pct(above200_now), "a200p": pct(above200_then),
+            "r20": round(float(r20[syms].median()), 1),
+            "r126": round(float(r126[syms].median()), 1),
+            "r126p": round(float(r126_then[syms].median()), 1),
+        }
+    res["_market"] = {k: round(v, 1) for k, v in mkt.items()}
+    return res
 
 
 def main():
