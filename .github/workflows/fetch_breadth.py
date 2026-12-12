@@ -53,6 +53,19 @@ def load_symbols():
 
 def download(symbols):
     closes, vols, highs, lows = {}, {}, {}, {}
+    fetch_batches(symbols, BATCH, closes, vols, highs, lows)
+    # Yahoo throttles: retry whatever came back empty, in smaller batches with pauses
+    for rnd, size in enumerate((60, 30, 15)):
+        missing = [s for s in symbols if s not in closes]
+        if len(missing) < 0.03 * len(symbols):
+            break
+        print(f"retry round {rnd + 1}: {len(missing)} symbols without data", flush=True)
+        time.sleep(30 * (rnd + 1))
+        fetch_batches(missing, size, closes, vols, highs, lows, pause=3 + 2 * rnd)
+    return frames(closes, vols, highs, lows)
+
+
+def fetch_batches(symbols, BATCH, closes, vols, highs, lows, pause=1):
     for i in range(0, len(symbols), BATCH):
         chunk = symbols[i:i + BATCH]
         tick = [s + ".NS" for s in chunk]
@@ -79,7 +92,10 @@ def download(symbols):
             except Exception:
                 pass
         print(f"{min(i + BATCH, len(symbols))}/{len(symbols)} downloaded, {len(closes)} with data", flush=True)
-        time.sleep(1)
+        time.sleep(pause)
+
+
+def frames(closes, vols, highs, lows):
     C = pd.DataFrame(closes).sort_index()
     V = pd.DataFrame(vols).reindex(C.index)
     Hh = pd.DataFrame(highs).reindex(C.index)
