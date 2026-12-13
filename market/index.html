@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ganesh Markets · NSE breadth</title>
+<meta name="description" content="Daily NSE market breadth: fresh highs vs lows, monthly thrust, industry leaders, turnaround industries, RS ratings and evening scans. Updated every weekday evening.">
+<meta name="theme-color" content="#4C1D95">
+<style>
+  :root { --teal: #0F766E; --clay: #B4532A; --tealRgb: 15,118,110; --clayRgb: 180,83,42;
+    --ink: #17131F; --sec: #6B6478; --bg: #F5F2FA; --card: #FFFFFF; --line: #E7E2EF; --tint: #F7F3FE; --brand: #4C1D95; --accent: #6D28D9; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90;
+    --ink: #EEEAF5; --sec: #A59DB4; --bg: #110D1A; --card: #1A1526; --line: #2C2540; --tint: #211A31; --brand: #2A1458; --accent: #A78BFA; } }
+  :root[data-theme="dark"] { --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90;
+    --ink: #EEEAF5; --sec: #A59DB4; --bg: #110D1A; --card: #1A1526; --line: #2C2540; --tint: #211A31; --brand: #2A1458; --accent: #A78BFA; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); }
+  header.top { background: var(--brand); color: #fff; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  header.top .wrap { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px; flex-wrap: wrap; }
+  header.top h1 { font-size: 20px; margin: 0; letter-spacing: 0.2px; }
+  header.top .sub { opacity: 0.8; font-size: 13px; }
+  header.top .sp { flex: 1; }
+  header.top a, header.top button { color: #fff; font-size: 13px; }
+  header.top button { background: rgba(255,255,255,0.14); border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  nav.jump { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+  nav.jump .wrap { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-top: 6px; padding-bottom: 6px; }
+  nav.jump a { white-space: nowrap; text-decoration: none; color: var(--sec); font-size: 13px; padding: 6px 10px; border-radius: 8px; }
+  nav.jump a:hover { background: var(--tint); color: var(--ink); }
+  main { padding: 18px 0 40px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 900px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; scroll-margin-top: 56px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  .small { font-size: 13px; color: var(--sec); margin: 2px 0 10px; }
+  .up { color: var(--teal); } .down { color: var(--clay); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--tint); border-radius: 10px; padding: 10px 12px; }
+  .tile small { display: block; color: var(--sec); font-size: 12px; }
+  .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tile span { font-size: 12px; color: var(--sec); }
+  .verdict { font-size: 15px; margin: 10px 0 0; padding: 10px 12px; border-left: 4px solid var(--accent); background: var(--tint); border-radius: 6px; }
+  .twrap { overflow-x: auto; }
+  table.bt { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.bt th, table.bt td { padding: 5px 7px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.bt th { color: var(--sec); font-weight: 600; font-size: 12px; position: sticky; top: 0; background: var(--card); }
+  table.bt td:first-child, table.bt th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  .hlrow { display: grid; grid-template-columns: 64px 1fr 70px 1fr 64px; align-items: center; gap: 8px; margin: 8px 0; }
+  .hlbar { height: 14px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
+  .hlbar.lo { justify-content: flex-end; } .hlbar i { display: block; height: 100%; }
+  .hlbar.lo i { background: var(--clay); } .hlbar.hi i { background: var(--teal); }
+  .hllab { text-align: center; font-size: 12px; color: var(--sec); }
+  .pill { border: 1.5px solid currentColor; border-radius: 999px; background: var(--card); font: inherit; font-weight: 700; padding: 3px 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .pill.lo { color: var(--clay); } .pill.hi { color: var(--teal); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0 8px 6px 0; }
+  .seg button { border: 0; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 5px 10px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  canvas.ch { width: 100%; height: 190px; display: block; touch-action: pan-y; }
+  .heat { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+  @media (min-width: 900px) { .heat { grid-template-columns: repeat(20, 1fr); } }
+  .hcell { aspect-ratio: 1.4; border: 0; border-radius: 3px; padding: 0; cursor: pointer; }
+  .hcell.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .irow { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 84px; gap: 10px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; padding: 7px 0; cursor: pointer; }
+  .irow:hover { background: var(--tint); }
+  .iname { min-width: 0; display: flex; flex-direction: column; } .iname b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .iname small { color: var(--sec); font-size: 12px; }
+  .ibars { height: 12px; background: var(--line); border-radius: 4px; overflow: hidden; display: flex; }
+  .ibars i.d { background: var(--teal); } .ibars i.p { background: var(--teal); opacity: 0.35; } .ibars i.was { background: var(--sec); opacity: 0.45; }
+  .ipct { font-size: 12px; text-align: right; color: var(--sec); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips a { text-decoration: none; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; font-size: 13px; background: var(--card); white-space: nowrap; }
+  .chips a:hover { border-color: var(--accent); }
+  .chips a b { font-weight: 600; } .chips a span { color: var(--sec); }
+  .panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0; background: var(--tint); }
+  .panel .ph { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+  .panel .ph button { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0 10px; font-size: 14px; }
+  .ctl input, .ctl select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+  .ctl input { width: 70px; } .ctl select { max-width: 260px; }
+  .more { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 6px 0; }
+  .scans { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 700px) { .scans { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1100px) { .scans { grid-template-columns: 1fr 1fr 1fr; } }
+  .scan { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .scan h4 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .scan h4 span { color: var(--sec); font-weight: 400; font-size: 12px; white-space: nowrap; }
+  .scan p { margin: 2px 0 8px; font-size: 12px; color: var(--sec); }
+  table.st { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  table.st td { padding: 4px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+  table.st td.r { text-align: right; } table.st a { text-decoration: none; font-weight: 600; color: var(--ink); }
+  footer { color: var(--sec); font-size: 12px; padding: 10px 0 30px; }
+  .empty { color: var(--sec); font-size: 13px; padding: 8px 0; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div><h1>Ganesh Markets</h1><div class="sub">NSE breadth ledger · <span id="upd">loading…</span></div></div>
+  <div class="sp"></div>
+  <button type="button" id="themeBtn" aria-label="Switch light / dark">◐ Theme</button>
+  <a href="../">Open the full app →</a>
+</div></header>
+<nav class="jump"><div class="wrap">
+  <a href="#pulse">Pulse</a><a href="#table">Breadth table</a><a href="#hl">Highs vs lows</a><a href="#heat60">60 sessions</a>
+  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a>
+</div></nav>
+<main><div class="wrap grid">
+
+  <section class="card" id="pulse">
+    <h2>Market pulse</h2>
+    <p class="small" id="pulseNote"></p>
+    <div class="tiles" id="tiles"></div>
+    <p class="verdict" id="verdict"></p>
+  </section>
+
+  <section class="card" id="table">
+    <h2>Breadth table</h2>
+    <p class="small">Newest first. Stocks up / down 4.5%+ in a day, up / down 20%+ in 5 days, share above the 20 / 50 / 200-day average, fresh 1-month and 52-week highs / lows, monthly thrust.</p>
+    <div class="twrap"><table class="bt" id="bt"></table></div>
+    <button type="button" class="more" id="btMore">Show more days</button>
+  </section>
+
+  <div class="grid two">
+    <section class="card" id="hl">
+      <h2>Fresh highs vs lows</h2>
+      <p class="small" id="hlNote"></p>
+      <div id="hlBars"></div>
+      <div id="hlPanel"></div>
+      <h3>How the read has changed</h3>
+      <span class="seg" id="hlWin"><button type="button" data-w="1m" class="on">1 month</button><button type="button" data-w="6m">6 months</button><button type="button" data-w="52">52 weeks</button></span>
+      <span class="seg" id="hlRange"><button type="button" data-r="63" class="on">3M</button><button type="button" data-r="126">6M</button><button type="button" data-r="250">1Y</button></span>
+      <canvas class="ch" id="hlChart" role="img" aria-label="Fresh highs and lows over time"></canvas>
+      <p class="small" id="hlCap"></p>
+    </section>
+
+    <section class="card" id="heat60">
+      <h2>The last 60 sessions</h2>
+      <p class="small">Oldest → newest. Teal = more stocks at fresh 1-month highs than lows (broad strength), clay = more lows (broad weakness); darker = stronger. Tap a day.</p>
+      <div class="heat" id="heat"></div>
+      <p class="small" id="heatCap" style="margin-top:8px"></p>
+      <h3>Monthly thrust</h3>
+      <div class="tiles" id="thr"></div>
+      <p class="small" style="margin-top:8px">Stocks up 25%+ in 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad, a time to press; negative = sit on your hands.</p>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="card" id="ind">
+      <h2>Where fresh highs cluster</h2>
+      <p class="small" id="indNote"></p>
+      <div class="ctl"><select id="indPick"></select></div>
+      <div id="indPanel"></div>
+      <div id="indList"></div>
+      <button type="button" class="more" id="indMore">Show more industries</button>
+    </section>
+
+    <section class="card" id="turn">
+      <h2>Improving industries (turnaround)</h2>
+      <div class="ctl"><label>Above-50-day share up at least <select id="turnGain"><option>10</option><option selected>15</option><option>20</option><option>30</option></select> points in 20 sessions</label></div>
+      <p class="small" id="turnNote"></p>
+      <div id="turnPanel"></div>
+      <div id="turnList"></div>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="card" id="mom">
+      <h2>Broad momentum</h2>
+      <div class="ctl">
+        <label>Up at least <input type="number" id="momGain" value="20" min="0" step="5"> %</label>
+        <label>in <select id="momDays"><option>5</option><option>10</option><option selected>20</option><option>40</option><option>60</option></select> trading days</label>
+        <select id="momInd"></select>
+      </div>
+      <p class="small" id="momNote"></p>
+      <div class="chips" id="momChips"></div>
+      <h3>Industries by share passing</h3>
+      <div id="momIndList"></div>
+    </section>
+
+    <section class="card" id="rs">
+      <h2>RS rating (1–99)</h2>
+      <div class="ctl">
+        <label>Rating at least <input type="number" id="rsMin" value="90" min="1" max="99"></label>
+        <select id="rsInd"></select>
+      </div>
+      <p class="small" id="rsNote"></p>
+      <div class="chips" id="rsChips"></div>
+      <button type="button" class="more" id="rsMore">Show more</button>
+    </section>
+  </div>
+
+  <section class="card" id="scans">
+    <h2>Tonight's scans</h2>
+    <p class="small" id="scanNote"></p>
+    <div class="scans" id="scanGrid"></div>
+  </section>
+
+  <footer>
+    Data: end-of-day NSE prices (Yahoo Finance), computed every weekday evening by GitHub Actions. Industry names from Yahoo. RS rating and breadth are my own rebuild, in the spirit of Manas Arora's Breadth Ledger — not identical to it or to MarketSmith.
+    Stock links open TradingView. For education only — not investment advice.
+  </footer>
+</div></main>
+<script src="market.js?v=1"></script>
+</body>
+</html>
