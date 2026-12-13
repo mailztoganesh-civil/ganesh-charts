@@ -48,7 +48,7 @@ function renderAll() {
   const R = rows();
   $("upd").textContent = B ? `data to ${fmtD(B.rows[0].d)} · updated ${new Date(B.updated).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "data not available";
   if (!R.length) return;
-  renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderMom(); renderRs(); renderScans();
+  renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
 }
 
 function renderPulse(R) {
@@ -191,6 +191,24 @@ function renderTurn() {
   if (!st.length) box.append(el("div", "empty", "No turnaround industries right now — try a smaller gain."));
 }
 $("turnGain").onchange = renderTurn;
+
+function renderRsUp() {
+  const box = $("rsuList"); box.innerHTML = "";
+  if (!S || !Object.values(S.s).some(e => e.x5 != null)) { $("rsuNote").textContent = "Not available yet."; return; }
+  const up = +$("rsuUp").value, min = parseInt($("rsuMin").value) || 1;
+  const arr = stocks(e => e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= up && e.rs >= min && e.t >= 1);
+  const by = new Map(); for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
+  const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  $("rsuNote").textContent = `${fmtD(S.d)} · ${arr.length} stocks in ${groups.length} industries whose relative strength vs the Nifty 500 improved this week compared with last week, with the RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first.`;
+  groups.forEach(([name, list]) => {
+    list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
+    const g = el("div", "rsug"), h = el("h4"); h.append(name, " ", el("span", null, `${list.length}`)); const c = el("div", "chips");
+    list.forEach(([s, e]) => c.append(chip(s, `RS ${e.rs} (+${e.rs - e.rsw})`)));
+    g.append(h, c); box.append(g);
+  });
+  if (!arr.length) box.append(el("div", "empty", "No stocks pass — try a smaller rise."));
+}
+for (const id of ["rsuUp", "rsuMin"]) $(id).addEventListener("change", renderRsUp);
 
 function renderMom() {
   if (!S) return;

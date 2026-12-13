@@ -295,7 +295,8 @@
   .indbars i.d { background: var(--teal); } .indbars i.was { background: var(--sec); opacity: 0.45; } .indbars i.p { background: var(--teal); opacity: 0.35; }
   .indpct { font-size: 12px; text-align: right; color: var(--sec); font-variant-numeric: tabular-nums; }
   .momctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0; font-size: 14px; }
-  .momctl input { width: 64px; } .momctl select { max-width: 220px; }
+  .momctl input { width: 64px; }
+  .rsuHead { margin: 12px 0 4px; font-size: 14px; } .rsuHead small { color: var(--sec); } .momctl select { max-width: 220px; }
   .brtab td small { font-size: 10px; font-weight: 400; margin-left: 4px; }
   .brtab td small.pct { color: var(--sec); }
   .brtab button { font: inherit; color: var(--blue); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -406,6 +407,17 @@
     <div class="bsyms" id="momSyms"></div>
     <p class="small" style="margin-top:10px">Industries by the share of their stocks that pass (tap to filter):</p>
     <div id="momIndList"></div>
+  </section>
+
+  <section class="card" id="rsuCard" data-tab="market">
+    <h2>RS improving this week</h2>
+    <div class="momctl">
+      <label>RS rating up at least <select id="rsuUp"><option value="0">0</option><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option><option value="15">15</option></select> points</label>
+      <label>now at least <input type="number" id="rsuMin" value="50" min="1" max="99"></label>
+    </div>
+    <p class="small" id="rsuNote"></p>
+    <button type="button" class="vbtn viewc" id="rsuCharts">&#9654; View charts</button>
+    <div id="rsuList"></div>
   </section>
 
   <section class="card" id="rsCard" data-tab="market">
@@ -774,7 +786,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 74 · Breadth ledger: highs vs lows, industries, RS rating</p>
+  <p class="small" style="text-align:center">Version 75 · Breadth ledger: highs vs lows, industries, RS rating</p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -848,8 +860,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=74"></script>
-<script src="app.js?v=74"></script>
+<script src="symbols.js?v=75"></script>
+<script src="app.js?v=75"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

@@ -79,6 +79,11 @@
   .ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0 10px; font-size: 14px; }
   .ctl input, .ctl select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
   .ctl input { width: 70px; } .ctl select { max-width: 260px; }
+  .rsugrid { columns: 1; column-gap: 20px; }
+  @media (min-width: 800px) { .rsugrid { columns: 2; } }
+  @media (min-width: 1100px) { .rsugrid { columns: 3; } }
+  .rsug { break-inside: avoid; margin-bottom: 12px; }
+  .rsug h4 { margin: 0 0 4px; font-size: 14px; } .rsug h4 span { color: var(--sec); font-weight: 400; }
   .more { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 6px 0; }
   .scans { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 700px) { .scans { grid-template-columns: 1fr 1fr; } }
@@ -103,7 +108,7 @@
 </div></header>
 <nav class="jump"><div class="wrap">
   <a href="#pulse">Pulse</a><a href="#table">Breadth table</a><a href="#hl">Highs vs lows</a><a href="#heat60">60 sessions</a>
-  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a>
+  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#rsu">RS improving</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a>
 </div></nav>
 <main><div class="wrap grid">
 
@@ -164,6 +169,16 @@
     </section>
   </div>
 
+  <section class="card" id="rsu">
+    <h2>RS improving this week</h2>
+    <div class="ctl">
+      <label>RS rating up at least <select id="rsuUp"><option>0</option><option>3</option><option selected>5</option><option>10</option><option>15</option></select> points</label>
+      <label>now at least <input type="number" id="rsuMin" value="50" min="1" max="99"></label>
+    </div>
+    <p class="small" id="rsuNote"></p>
+    <div class="rsugrid" id="rsuList"></div>
+  </section>
+
   <div class="grid two">
     <section class="card" id="mom">
       <h2>Broad momentum</h2>
@@ -201,6 +216,6 @@
     Stock links open TradingView. For education only — not investment advice.
   </footer>
 </div></main>
-<script src="market.js?v=1"></script>
+<script src="market.js?v=2"></script>
 </body>
 </html>

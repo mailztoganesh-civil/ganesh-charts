@@ -190,6 +190,26 @@ def load_industries():
         return {}
 
 
+def load_index(ticker, index):
+    """Daily closes of an index (e.g. ^CRSLDX = Nifty 500), aligned to the stock dates."""
+    for attempt in range(3):
+        try:
+            df = yf.download(ticker, period="2y", interval="1d", auto_adjust=True, progress=False)
+            c = df["Close"]
+            if isinstance(c, pd.DataFrame):
+                c = c.iloc[:, 0]
+            c.index = pd.to_datetime(c.index)
+            if c.index.tz is not None:
+                c.index = c.index.tz_localize(None)
+            c.index = c.index.normalize()
+            c = c[~c.index.duplicated(keep="last")]
+            return c.reindex(index)
+        except Exception as e:
+            print("index retry", ticker, e, file=sys.stderr)
+            time.sleep(10 * (attempt + 1))
+    return None
+
+
 def latest_stocks(C, V, Hh, traded, fresh):
     """One entry per stock for the latest day: returns, today's fresh highs/lows, % off the 52w high, RS 1-99."""
     ind = load_industries()
@@ -205,15 +225,26 @@ def latest_stocks(C, V, Hh, traded, fresh):
     turn = (Cf * V.fillna(0)).iloc[-20:].mean() / 1e7          # avg daily turnover, Rs crore
     # RS rating: 12-month performance in four quarters, the latest quarter counting double
     nvalid = C.iloc[-253:].notna().sum()
-    q = [Cf.iloc[-1 - 63 * i] / Cf.iloc[-1 - 63 * (i + 1)] - 1 for i in range(4)] if len(Cf) > 253 else None
-    rs = pd.Series(dtype=float)
-    if q is not None:
+    fund = pd.Series([is_fund(c, ind) for c in C.columns], index=C.columns)
+    def rs_at(at):
+        """RS rating as of `at` sessions back (0 = today), ranked within the same liquid universe."""
+        if len(Cf) <= 253 + at:
+            return pd.Series(dtype=float)
+        e = -1 - at
+        q = [Cf.iloc[e - 63 * i] / Cf.iloc[e - 63 * (i + 1)] - 1 for i in range(4)]
         perf = 2 * q[0] + q[1] + q[2] + q[3]
-        fund = pd.Series([is_fund(c, ind) for c in C.columns], index=C.columns)
         liquid = last5 & ~fund & (nvalid >= 240) & (turn >= 1) & (close >= 10) & perf.notna()
         p = perf[liquid]
-        if len(p):
-            rs = (p.rank(pct=True) * 98 + 1).clip(1, 99).round().astype(int)
+        return (p.rank(pct=True) * 98 + 1).clip(1, 99).round().astype(int) if len(p) else pd.Series(dtype=float)
+    rs, rs_week = rs_at(0), rs_at(5)
+    # relative strength vs the Nifty 500 (stock / index ratio): change this week and the week before
+    n500 = load_index("^CRSLDX", C.index)
+    rel_now = rel_prev = None
+    if n500 is not None and n500.notna().sum() > 20:
+        nf = n500.ffill()
+        ratio = Cf.div(nf, axis=0)
+        rel_now = (ratio.iloc[-1] / ratio.iloc[-6] - 1) * 100
+        rel_prev = (ratio.iloc[-6] / ratio.iloc[-11] - 1) * 100
     bits = {"1m": 1, "3m": 2, "6m": 4, "52": 8}
     out = {}
     for s in C.columns:
@@ -232,6 +263,11 @@ def latest_stocks(C, V, Hh, traded, fresh):
             e["lb"] = lb
         if s in rs.index:
             e["rs"] = int(rs[s])
+            if s in rs_week.index:
+                e["rsw"] = int(rs_week[s])           # RS rating a week (5 sessions) ago
+        if rel_now is not None and pd.notna(rel_now.get(s)) and pd.notna(rel_prev.get(s)):
+            e["x5"] = round(float(rel_now[s]), 1)    # vs Nifty 500, this week (%)
+            e["x5p"] = round(float(rel_prev[s]), 1)  # vs Nifty 500, the week before
         out[s] = e
     inds = industry_turns(C, Cf, out, ind)
     print(f"stocks.json: {len(out)} stocks, {len(rs)} with an RS rating, {len(inds)} industries, latest {d.date()}")

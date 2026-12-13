@@ -5239,7 +5239,7 @@ function renderLedger() {
   } else {
     renderHlBars(R); drawHlChart(R); renderHeat(R); if (!$("hlTabWrap").hidden) renderHlTable(R);
   }
-  renderIndustries(); renderTurns(); renderMomentum(); renderRs();
+  renderIndustries(); renderTurns(); renderRsUp(); renderMomentum(); renderRs();
 }
 function renderHlBars(R) {
   const t = R[0];
@@ -5410,6 +5410,31 @@ function renderTurns() {
   });
   if (!st.length) box.textContent = "No turnaround industries right now \u2014 try a smaller gain.";
 }
+/* RS improving this week: relative strength vs the Nifty 500 better this week than last week, and the RS rating up */
+function rsImproving(minUp, minRs) {
+  return ledgerStocks(e => e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= minUp && e.rs >= minRs && e.t >= 1);
+}
+function renderRsUp() {
+  const box = $("rsuList"); if (!box) return; box.innerHTML = "";
+  if (!STOCKS || !Object.values(STOCKS.s || {}).some(e => e.x5 != null)) { $("rsuNote").textContent = "Arrives with the next \u201CUpdate market breadth\u201D run on GitHub."; return; }
+  const up = parseInt($("rsuUp").value) || 0, min = parseInt($("rsuMin").value) || 1;
+  const arr = rsImproving(up, min), by = new Map();
+  for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
+  const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  $("rsuNote").textContent = `${fmtD(STOCKS.d)} \u00B7 ${arr.length} stocks in ${groups.length} industries: beat the Nifty 500 this week, by more than last week, and RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first. Tap a stock for its chart.`;
+  const fmt = e => `RS ${e.rs} (+${e.rs - e.rsw}) \u00B7 ${e.x5 >= 0 ? "+" : ""}${e.x5}% vs N500`;
+  groups.forEach(([name, list]) => {
+    list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
+    const h = document.createElement("div"); h.className = "rsuHead";
+    const b = document.createElement("b"); b.textContent = name; const sm = document.createElement("small"); sm.textContent = ` ${list.length} stock${list.length > 1 ? "s" : ""}`;
+    h.append(b, sm); box.appendChild(h);
+    const c = document.createElement("div"); c.className = "bsyms"; box.appendChild(c);
+    fillChips(c, `RS improving \u00B7 ${name}`, list, fmt);
+  });
+  if (!arr.length) box.textContent = "No stocks pass \u2014 try a smaller rise or a lower minimum RS.";
+  rsuSrc = { arr, fmt };
+}
+let rsuSrc = null;
 function renderMomentum() {
   if (!STOCKS) { $("momNote").textContent = ""; $("momSyms").innerHTML = ""; $("momIndList").innerHTML = ""; return; }
   const gain = parseFloat($("momGain").value) || 0, days = $("momDays").value, key = "r" + days, ind = $("momInd").value;
@@ -5436,6 +5461,8 @@ $("hlListClose").onclick = () => { $("hlList").hidden = true; };
 $("indMore").onclick = () => { indShown += 20; renderIndustries(); };
 $("indSelClose").onclick = () => { $("indSel").hidden = true; };
 $("turnGain").onchange = renderTurns;
+for (const id of ["rsuUp", "rsuMin"]) $(id).onchange = renderRsUp;
+$("rsuCharts").onclick = () => { if (rsuSrc && rsuSrc.arr.length) { const src = stockList("RS improving this week", rsuSrc.arr, rsuSrc.fmt); openChartWin(src.symbols[0], src); } };
 $("indPick").onchange = () => { if ($("indPick").value) openIndustry($("indPick").value); };
 $("hlCharts").onclick = () => { if (hlSrc && hlSrc.symbols.length) openChartWin(hlSrc.symbols[0], hlSrc); };
 $("indCharts").onclick = () => { if (indSrc && indSrc.symbols.length) openChartWin(indSrc.symbols[0], indSrc); };
