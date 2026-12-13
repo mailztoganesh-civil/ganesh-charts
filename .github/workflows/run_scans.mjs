@@ -59,6 +59,7 @@ function fakeEl(id) {
   return (els[id] = base);
 }
 const store = {};
+if (process.env.GC_KEY) store["gc:apiKey"] = process.env.GC_KEY;   // access key for the private price worker
 const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, clear: () => {} };
 const document = {
   getElementById: fakeEl, querySelector: () => fakeEl("_q"), querySelectorAll: () => [], createElement: t => fakeEl("_new_" + t + Math.random()),

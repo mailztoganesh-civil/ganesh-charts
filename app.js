@@ -2008,14 +2008,36 @@ function rangeFor(interval, bars) {
  * Worker after many requests (e.g. right after a big scan). Remembers the last error. */
 const lastFetchError = {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* The price worker is private: every request carries your access key (kept only on this device). */
+const KEY_STORE = "gc:apiKey";
+const getApiKey = () => { try { return localStorage.getItem(KEY_STORE) || ""; } catch { return ""; } };
+let keyAsk = null, keyRefused = false;
+function askApiKey(wrong) {
+  if (keyRefused) return Promise.resolve("");
+  if (!keyAsk) keyAsk = new Promise(res => setTimeout(() => {
+    const k = (window.prompt(wrong ? "That access key was not accepted. Enter your Ganesh Charts access key:" : "Ganesh Charts is private. Enter your access key to load charts:", "") || "").trim();
+    if (k) { try { localStorage.setItem(KEY_STORE, k); } catch {} } else keyRefused = true;
+    keyAsk = null; res(k);
+  }, 0));
+  return keyAsk;
+}
 async function fetchOHLC(symbol, range, interval, tries = 3) {
   for (let attempt = 0; attempt < tries; attempt++) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 15000);
-      const res = await fetch(`${OHLC_API_BASE}?symbol=${encodeURIComponent(symbol)}&range=${range}&interval=${interval}`, { cache: "no-store", signal: ctrl.signal });
+      const key = getApiKey();
+      const res = await fetch(`${OHLC_API_BASE}?symbol=${encodeURIComponent(symbol)}&range=${range}&interval=${interval}${key ? `&key=${encodeURIComponent(key)}` : ""}`, { cache: "no-store", signal: ctrl.signal });
       clearTimeout(t);
       const j = await res.json().catch(() => ({}));
+      if (res.status === 401) {                        // locked: ask once for the key, then retry
+        if (typeof window !== "undefined" && window.prompt && !keyRefused) {
+          const k = await askApiKey(!!key);
+          if (k) { attempt--; continue; }
+        }
+        lastFetchError[symbol] = "Private: access key needed";
+        break;
+      }
       if (res.ok && Array.isArray(j.candles) && j.candles.length) {
         delete lastFetchError[symbol];
         return j.candles
@@ -2034,6 +2056,14 @@ async function fetchOHLC(symbol, range, interval, tries = 3) {
     if (attempt < tries - 1) await sleep(1200 * (attempt + 1) + Math.random() * 600);
   }
   return [];
+}
+function changeApiKey() {
+  const cur = getApiKey();
+  const k = window.prompt(cur ? "Change the access key (leave empty to remove it from this device):" : "Enter your Ganesh Charts access key:", cur);
+  if (k === null) return;
+  try { if (k.trim()) localStorage.setItem(KEY_STORE, k.trim()); else localStorage.removeItem(KEY_STORE); } catch {}
+  keyRefused = false;
+  alert(k.trim() ? "Access key saved on this device." : "Access key removed from this device.");
 }
 
 async function fetchCandles(symbol, interval) {

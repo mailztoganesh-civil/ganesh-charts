@@ -53,6 +53,7 @@ jobs:
           node scripts/run_scans_job.mjs
         env:
           CONCURRENCY: "6"
+          GC_KEY: ${{ secrets.GC_KEY }}
       - name: Commit data/scans.json
         if: steps.fresh.outputs.skip != '1'
         run: |
