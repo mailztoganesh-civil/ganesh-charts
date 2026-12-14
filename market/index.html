@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ganesh Markets · NSE breadth</title>
+<title>Ganesh Charts · NSE Market Breadth</title>
 <meta name="description" content="Daily NSE market breadth: fresh highs vs lows, monthly thrust, industry leaders, turnaround industries, RS ratings and evening scans. Updated every weekday evening.">
-<meta name="theme-color" content="#4C1D95">
+<meta name="theme-color" content="#1E1036">
+<meta property="og:title" content="Ganesh Charts · NSE market breadth">
+<meta property="og:description" content="Breadth, fresh highs vs lows, industry leaders, turnarounds, RS ratings and nightly breakout scans for every NSE stock.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236D28D9'/%3E%3Cpath d='M7 21l5-6 4 3 6-8 3 3' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --teal: #0F766E; --clay: #B4532A; --tealRgb: 15,118,110; --clayRgb: 180,83,42;
     --ink: #17131F; --sec: #6B6478; --bg: #F5F2FA; --card: #FFFFFF; --line: #E7E2EF; --tint: #F7F3FE; --brand: #4C1D95; --accent: #6D28D9; }
@@ -15,29 +20,59 @@
   :root[data-theme="dark"] { --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90;
     --ink: #EEEAF5; --sec: #A59DB4; --bg: #110D1A; --card: #1A1526; --line: #2C2540; --tint: #211A31; --brand: #2A1458; --accent: #A78BFA; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-feature-settings: "tnum" 1, "cv11" 1; }
   a { color: var(--accent); }
-  header.top { background: var(--brand); color: #fff; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
-  header.top .wrap { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px; flex-wrap: wrap; }
-  header.top h1 { font-size: 20px; margin: 0; letter-spacing: 0.2px; }
-  header.top .sub { opacity: 0.8; font-size: 13px; }
-  header.top .sp { flex: 1; }
-  header.top a, header.top button { color: #fff; font-size: 13px; }
-  header.top button { background: rgba(255,255,255,0.14); border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
-  nav.jump { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
-  nav.jump .wrap { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-top: 6px; padding-bottom: 6px; }
-  nav.jump a { white-space: nowrap; text-decoration: none; color: var(--sec); font-size: 13px; padding: 6px 10px; border-radius: 8px; }
+  header.top { background: #140B26; color: #fff; position: relative; z-index: 6; }
+  .topin { display: flex; align-items: center; gap: 18px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-size: 18px; letter-spacing: -0.2px; }
+  .brand b { font-weight: 800; color: #C4B5FD; margin-left: 1px; }
+  .mainnav { display: flex; gap: 4px; margin-left: 12px; }
+  .mainnav a { color: rgba(255,255,255,0.75); text-decoration: none; font-size: 14px; font-weight: 500; padding: 6px 10px; border-radius: 8px; }
+  .mainnav a:hover { color: #fff; background: rgba(255,255,255,0.08); }
+  .topact { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .ghost { display: grid; place-items: center; background: rgba(255,255,255,0.08); color: #fff; border: 0; border-radius: 8px; width: 36px; height: 34px; cursor: pointer; font-size: 16px; }
+  .memb { color: #140B26; background: #fff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 7px 14px; border-radius: 8px; }
+  @media (max-width: 720px) { .mainnav { display: none; } }
+  .hero { background: radial-gradient(1100px 420px at 85% -10%, rgba(109,40,217,0.55), transparent 60%), radial-gradient(700px 360px at 0% 110%, rgba(45,212,191,0.18), transparent 60%), #140B26; color: #fff; }
+  .heroin { display: grid; grid-template-columns: 1fr; gap: 28px; padding-top: 36px; padding-bottom: 44px; }
+  @media (min-width: 960px) { .heroin { grid-template-columns: 1.25fr 1fr; align-items: center; padding-top: 56px; padding-bottom: 64px; } }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #C4B5FD; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 999px; margin: 0 0 18px; }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: #2DD4BF; box-shadow: 0 0 0 4px rgba(45,212,191,0.18); }
+  .hero h1 { max-width: 640px; font-size: clamp(30px, 5vw, 50px); line-height: 1.08; letter-spacing: -1.2px; margin: 0 0 16px; font-weight: 800; }
+  .lede { font-size: 17px; color: rgba(255,255,255,0.78); max-width: 560px; margin: 0 0 24px; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 30px; }
+  .btn { display: inline-block; text-decoration: none; font-weight: 600; font-size: 15px; padding: 11px 18px; border-radius: 10px; color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+  .btn.primary { background: #7C3AED; border-color: #7C3AED; }
+  .btn:hover { filter: brightness(1.1); }
+  .facts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 26px; }
+  .facts b { display: block; font-size: 22px; font-weight: 700; } .facts span { font-size: 12.5px; color: rgba(255,255,255,0.6); }
+  .cond { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 18px; padding: 20px; backdrop-filter: blur(6px); }
+  .condhead { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.6px; }
+  .condword { font-size: 34px; font-weight: 800; margin: 8px 0 4px; letter-spacing: -0.6px; }
+  .condword.s { color: #2DD4BF; } .condword.w { color: #F0875A; } .condword.m { color: #FBBF24; }
+  .condtext { font-size: 14px; color: rgba(255,255,255,0.75); margin: 0 0 16px; min-height: 42px; }
+  .meter { position: relative; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #F0875A, #FBBF24 50%, #2DD4BF); }
+  .meter i { position: absolute; top: -5px; width: 4px; height: 20px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 3px rgba(20,11,38,0.6); transform: translateX(-2px); }
+  .meter .tick { position: absolute; top: 12px; width: 1px; height: 6px; background: rgba(255,255,255,0.35); } .t40 { left: 40%; } .t60 { left: 60%; }
+  .meterlab { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.6); margin: 10px 0 16px; } .meterlab span:nth-child(2) { color: #fff; font-weight: 600; }
+  .condgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .condgrid div { background: rgba(255,255,255,0.05); border-radius: 10px; padding: 10px 12px; }
+  .condgrid small { display: block; font-size: 11.5px; color: rgba(255,255,255,0.6); }
+  .condgrid b { font-size: 19px; font-weight: 700; } .condgrid b.up { color: #2DD4BF; } .condgrid b.down { color: #F0875A; }
+  nav.jump { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.jump .wrap { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding-top: 6px; padding-bottom: 6px; }
+  nav.jump a { white-space: nowrap; text-decoration: none; color: var(--sec); font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 8px; }
   nav.jump a:hover { background: var(--tint); color: var(--ink); }
-  main { padding: 18px 0 40px; }
+  main { padding: 24px 0 40px; }
   .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
   @media (min-width: 900px) { .grid.two { grid-template-columns: 1fr 1fr; } }
-  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; scroll-margin-top: 56px; }
-  h2 { font-size: 18px; margin: 0 0 4px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px rgba(20,11,38,0.04), 0 8px 24px -12px rgba(20,11,38,0.08); min-width: 0; scroll-margin-top: 56px; }
+  h2 { font-size: 19px; margin: 0 0 4px; letter-spacing: -0.3px; font-weight: 700; }
   h3 { font-size: 15px; margin: 16px 0 6px; }
   .small { font-size: 13px; color: var(--sec); margin: 2px 0 10px; }
   .up { color: var(--teal); } .down { color: var(--clay); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; }
   .tile { background: var(--tint); border-radius: 10px; padding: 10px 12px; }
   .tile small { display: block; color: var(--sec); font-size: 12px; }
   .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.2; }
@@ -95,17 +130,53 @@
   table.st { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   table.st td { padding: 4px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
   table.st td.r { text-align: right; } table.st a { text-decoration: none; font-weight: 600; color: var(--ink); }
-  footer { color: var(--sec); font-size: 12px; padding: 10px 0 30px; }
+  footer.site { background: #140B26; color: rgba(255,255,255,0.7); margin-top: 20px; }
+  .footin { display: grid; grid-template-columns: 1fr; gap: 26px; padding-top: 40px; padding-bottom: 26px; font-size: 13.5px; }
+  @media (min-width: 860px) { .footin { grid-template-columns: 1.2fr 1.6fr 0.8fr; } }
+  .fcol h4 { color: #fff; font-size: 14px; margin: 4px 0 10px; } .fcol p { margin: 10px 0 0; line-height: 1.6; }
+  .fcol > a:not(.brand) { display: block; color: rgba(255,255,255,0.75); text-decoration: none; padding: 3px 0; } .fcol > a:not(.brand):hover { color: #fff; }
+  .fbase { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px; padding-bottom: 28px; font-size: 12.5px; color: rgba(255,255,255,0.5); }
   .empty { color: var(--sec); font-size: 13px; padding: 8px 0; }
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div><h1>Ganesh Markets</h1><div class="sub">NSE breadth ledger · <span id="upd">loading…</span></div></div>
-  <div class="sp"></div>
-  <button type="button" id="themeBtn" aria-label="Switch light / dark">◐ Theme</button>
-  <a href="../">Open the full app →</a>
+<header class="top"><div class="wrap topin">
+  <a class="brand" href="./" aria-label="Ganesh Charts home">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6D28D9"/><path d="M7 21l5-6 4 3 6-8 3 3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="13" r="2" fill="#2DD4BF"/></svg>
+    <span>Ganesh<b>Charts</b></span>
+  </a>
+  <nav class="mainnav" aria-label="Sections">
+    <a href="#pulse">Market</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Scans</a>
+  </nav>
+  <div class="topact">
+    <button type="button" id="themeBtn" class="ghost" aria-label="Switch light / dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+    <a class="memb" href="../">Member app</a>
+  </div>
 </div></header>
+
+<section class="hero"><div class="wrap heroin">
+  <div class="herotext">
+    <p class="eyebrow"><span class="dot"></span> NSE · end of day · <span id="upd">loading…</span></p>
+    <h1>Read the whole Indian market in one page.</h1>
+    <p class="lede">Breadth, fresh highs and lows, industry leadership, turnarounds, relative strength and tonight's breakout scans — computed across every NSE stock after the close, every weekday.</p>
+    <div class="ctas"><a class="btn primary" href="#pulse">Today's market read</a><a class="btn" href="#scans">Tonight's scans</a></div>
+    <ul class="facts">
+      <li><b id="fStocks">–</b><span>stocks tracked</span></li>
+      <li><b id="fInd">–</b><span>industries</span></li>
+      <li><b id="fScans">12</b><span>scanners</span></li>
+      <li><b>1 yr</b><span>breadth history</span></li>
+    </ul>
+  </div>
+  <aside class="cond" aria-label="Market condition">
+    <div class="condhead"><span>Market condition</span><span id="condDate"></span></div>
+    <div class="condword" id="condWord">–</div>
+    <p class="condtext" id="condText"></p>
+    <div class="meter" aria-hidden="true"><i id="condBar"></i><span class="tick t40"></span><span class="tick t60"></span></div>
+    <div class="meterlab"><span>Weak</span><span id="condPct"></span><span>Strong</span></div>
+    <div class="condgrid" id="condGrid"></div>
+  </aside>
+</div></section>
+
 <nav class="jump"><div class="wrap">
   <a href="#pulse">Pulse</a><a href="#table">Breadth table</a><a href="#hl">Highs vs lows</a><a href="#heat60">60 sessions</a>
   <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#rsu">RS improving</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a>
@@ -116,7 +187,6 @@
     <h2>Market pulse</h2>
     <p class="small" id="pulseNote"></p>
     <div class="tiles" id="tiles"></div>
-    <p class="verdict" id="verdict"></p>
   </section>
 
   <section class="card" id="table">
@@ -211,11 +281,23 @@
     <div class="scans" id="scanGrid"></div>
   </section>
 
-  <footer>
-    Data: end-of-day NSE prices (Yahoo Finance), computed every weekday evening by GitHub Actions. Industry names from Yahoo. RS rating and breadth are my own rebuild, in the spirit of Manas Arora's Breadth Ledger — not identical to it or to MarketSmith.
-    Stock links open TradingView. For education only — not investment advice.
-  </footer>
 </div></main>
-<script src="market.js?v=2"></script>
+<footer class="site"><div class="wrap footin">
+  <div class="fcol">
+    <a class="brand" href="./"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6D28D9"/><path d="M7 21l5-6 4 3 6-8 3 3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ganesh<b>Charts</b></span></a>
+    <p>A daily, end-of-day read of the National Stock Exchange of India — built for swing traders who want the whole market in one view.</p>
+  </div>
+  <div class="fcol">
+    <h4>Methodology</h4>
+    <p>End-of-day prices for every NSE-listed stock, computed after the close each weekday. Fresh highs and lows use the intraday high and low. RS rating ranks 12-month performance with the latest quarter counting double. Industries follow Yahoo Finance classification.</p>
+  </div>
+  <div class="fcol">
+    <h4>Explore</h4>
+    <a href="#pulse">Market pulse</a><a href="#hl">Highs vs lows</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="../">Member app</a>
+  </div>
+</div>
+<div class="wrap fbase"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice. Stock links open TradingView.</span></div>
+</footer>
+<script src="market.js?v=3"></script>
 </body>
 </html>

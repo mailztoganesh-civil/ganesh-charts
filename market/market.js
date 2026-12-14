@@ -46,11 +46,26 @@ const rows = () => (B && B.rows ? B.rows.filter(r => r.h1m != null) : []);
 
 function renderAll() {
   const R = rows();
-  $("upd").textContent = B ? `data to ${fmtD(B.rows[0].d)} · updated ${new Date(B.updated).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "data not available";
+  $("upd").textContent = B ? `data to ${fmtD(B.rows[0].d)}` : "data not available";
   if (!R.length) return;
-  renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
+  renderHero(R); renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
 }
 
+function renderHero(R) {
+  const t = R[0], pct = (a, b) => Math.round(a / Math.max(1, a + b) * 100);
+  const p50 = pct(t.a50, t.b50), hl = pct(t.h1m, t.l1m), th = t.thU - t.thD;
+  const score = Math.round(0.5 * p50 + 0.5 * hl);           // 0 = every stock weak, 100 = every stock strong
+  const [word, cls, text] = score >= 60 ? ["Strong", "s", "Breadth is broad: most stocks are above the 50-day and fresh highs lead lows. Conditions favour pressing quality breakouts."]
+    : score <= 40 ? ["Weak", "w", "Lows outnumber highs and most stocks sit below the 50-day. Protect capital — smaller size, fewer trades."]
+    : ["Mixed", "m", "A split tape. Be selective: focus on leaders with high RS and industries making fresh highs."];
+  $("condWord").textContent = word; $("condWord").className = "condword " + cls; $("condText").textContent = text;
+  $("condDate").textContent = fmtD(t.d); $("condBar").style.left = `${score}%`; $("condPct").textContent = `Breadth score ${score}`;
+  const g = $("condGrid"); g.innerHTML = "";
+  for (const [lab, val, good] of [["Above 50-day", `${p50}%`, p50 >= 50], ["1M highs / lows", `${t.h1m} / ${t.l1m}`, t.h1m >= t.l1m], ["Monthly thrust", sgn(th), th >= 0], ["Up / down 4.5%", `${t.up45} / ${t.dn45}`, t.up45 >= t.dn45]]) {
+    const d = el("div"); d.append(el("small", null, lab), el("b", good ? "up" : "down", val)); g.append(d);
+  }
+  if (S && S.s) { $("fStocks").textContent = Object.keys(S.s).length.toLocaleString("en-IN"); $("fInd").textContent = new Set(Object.values(S.s).map(e => e.i).filter(Boolean)).size; }
+}
 function renderPulse(R) {
   const t = R[0], pct = (a, b) => Math.round(a / Math.max(1, a + b) * 100);
   const p50 = pct(t.a50, t.b50), p200 = pct(t.a200, t.b200), p20 = pct(t.a20, t.b20), th = t.thU - t.thD;
@@ -67,7 +82,7 @@ function renderPulse(R) {
   const v = t.h1m > t.l1m && th > 0 && p50 >= 50 ? "Broad strength: highs lead lows, momentum is broad and most stocks are above the 50-day. A time to press the best setups."
     : t.l1m > 2 * t.h1m && p50 < 40 ? "Broad weakness: lows far outnumber highs and most stocks are below the 50-day. Smaller size, tighter risk — or sit on your hands."
     : "Mixed tape: be selective — trade only the leaders (high RS, industries at fresh highs, turnaround groups).";
-  $("verdict").textContent = v;
+  if ($("verdict")) $("verdict").textContent = v;
 }
 
 function renderTable() {
