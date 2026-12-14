@@ -130,6 +130,15 @@
   table.st { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   table.st td { padding: 4px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
   table.st td.r { text-align: right; } table.st a { text-decoration: none; font-weight: 600; color: var(--ink); }
+  .about { background: linear-gradient(135deg, var(--card), var(--tint)); }
+  .aboutin { display: grid; grid-template-columns: 1fr; gap: 18px; max-width: 820px; }
+  @media (min-width: 640px) { .aboutin { grid-template-columns: 84px 1fr; gap: 24px; } }
+  .avatar { width: 84px; height: 84px; border-radius: 22px; display: grid; place-items: center; font-size: 38px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6D28D9, #2DD4BF); }
+  .aeyebrow { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--accent); }
+  .about h2 { font-size: 26px; margin: 4px 0 2px; }
+  .arole { margin: 0 0 12px; font-weight: 600; color: var(--sec); }
+  .about p:not(.aeyebrow):not(.arole) { margin: 0 0 10px; font-size: 15.5px; line-height: 1.65; }
+  .about .anote { font-size: 13px !important; color: var(--sec); }
   footer.site { background: #140B26; color: rgba(255,255,255,0.7); margin-top: 20px; }
   .footin { display: grid; grid-template-columns: 1fr; gap: 26px; padding-top: 40px; padding-bottom: 26px; font-size: 13.5px; }
   @media (min-width: 860px) { .footin { grid-template-columns: 1.2fr 1.6fr 0.8fr; } }
@@ -146,7 +155,7 @@
     <span>Ganesh<b>Charts</b></span>
   </a>
   <nav class="mainnav" aria-label="Sections">
-    <a href="#pulse">Market</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Scans</a>
+    <a href="#pulse">Market</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Scans</a><a href="#about">About</a>
   </nav>
   <div class="topact">
     <button type="button" id="themeBtn" class="ghost" aria-label="Switch light / dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
@@ -179,7 +188,7 @@
 
 <nav class="jump"><div class="wrap">
   <a href="#pulse">Pulse</a><a href="#table">Breadth table</a><a href="#hl">Highs vs lows</a><a href="#heat60">60 sessions</a>
-  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#rsu">RS improving</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a>
+  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#rsu">RS improving</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="#about">About</a>
 </div></nav>
 <main><div class="wrap grid">
 
@@ -281,6 +290,18 @@
     <div class="scans" id="scanGrid"></div>
   </section>
 
+  <section class="card about" id="about">
+    <div class="aboutin">
+      <div class="avatar" aria-hidden="true">G</div>
+      <div>
+        <p class="aeyebrow">About me</p>
+        <h2>Ganeshraja</h2>
+        <p class="arole">Civil Structural Design Engineer</p>
+        <p>I check structures for a living, and I wanted the same discipline in the market: clear rules, the whole picture, and numbers I can trust. Ganesh Charts is the tool I built for that — every NSE stock, read after the close, so the strongest setups and the health of the market are visible in one place.</p>
+        <p class="anote">Everything here is computed automatically from end-of-day prices. It's how I study the market — not advice to buy or sell.</p>
+      </div>
+    </div>
+  </section>
 </div></main>
 <footer class="site"><div class="wrap footin">
   <div class="fcol">
@@ -293,7 +314,7 @@
   </div>
   <div class="fcol">
     <h4>Explore</h4>
-    <a href="#pulse">Market pulse</a><a href="#hl">Highs vs lows</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="../">Member app</a>
+    <a href="#pulse">Market pulse</a><a href="#hl">Highs vs lows</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="#about">About me</a><a href="../">Member app</a>
   </div>
 </div>
 <div class="wrap fbase"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice. Stock links open TradingView.</span></div>
