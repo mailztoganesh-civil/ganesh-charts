@@ -6,7 +6,8 @@
 <title>Ganesh Charts</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icon-192.png">
 <meta name="theme-color" content="#4C1D95" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2A1458" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -786,7 +787,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 76 · Private access key · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
+  <p class="small" style="text-align:center">Version 77 · New GR logo · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -860,8 +861,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=76"></script>
-<script src="app.js?v=76"></script>
+<script src="symbols.js?v=77"></script>
+<script src="app.js?v=77"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
