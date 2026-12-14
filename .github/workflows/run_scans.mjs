@@ -1,5 +1,5 @@
 /* Evening scans on GitHub Actions.
- * Loads the app's own app.js in a sandbox (a fake page built from index.html, so every scanner
+ * Loads the app's own app.js in a sandbox (a fake page built from app.html, so every scanner
  * uses exactly the same rules and default settings as the app), downloads 2 years of daily prices
  * for every NSE stock once, runs every scanner on it and writes data/scans.json.
  * The app shows these results instantly ("Tonight's results"). */
@@ -14,7 +14,7 @@ const CONC = parseInt(process.env.CONCURRENCY || "6", 10);
 const MODES = (process.env.MODES || "kell,qulla,start,startlive,smc,tight,undercut,flag,manas,india,rvol,vcp,base,canslim").split(",");
 
 /* ── a fake page: element values come from index.html, everything else is a harmless no-op ── */
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const html = fs.readFileSync(path.join(ROOT, "app.html"), "utf8");
 const defaults = {};
 // <input ...> elements (one tag each)
 for (const m of html.matchAll(/<input\b([^>]*)>/g)) {
@@ -102,7 +102,7 @@ for (const f of ["symbols.js", "app.js"]) {
 const app = name => vm.runInContext(`typeof ${name} === "undefined" ? undefined : ${name}`, ctx);
 const call = (expr) => vm.runInContext(expr, ctx);
 
-/* ── settings: the app's own *Settings() functions, i.e. the defaults in index.html ── */
+/* ── settings: the app's own *Settings() functions, i.e. the defaults in app.html ── */
 const cfgs = {};
 const safe = (k, f) => { try { cfgs[k] = f(); } catch (e) { console.error(`settings ${k}:`, e.message); } };
 safe("start", () => ({ ...call("startSettings()"), when: "ready" }));

@@ -23,7 +23,7 @@ $("themeBtn").onclick = () => {
 
 async function getJson(p) { try { const r = await fetch(`${p}?t=${Math.floor(Date.now() / 600000)}`); return r.ok ? await r.json() : null; } catch { return null; } }
 (async () => {
-  [B, S, SC] = await Promise.all([getJson("../data/breadth.json"), getJson("../data/stocks.json"), getJson("../data/scans.json")]);
+  [B, S, SC] = await Promise.all([getJson("data/breadth.json"), getJson("data/stocks.json"), getJson("data/scans.json")]);
   renderAll();
 })();
 

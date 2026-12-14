@@ -2,7 +2,7 @@
   "name": "Ganesh Charts",
   "short_name": "Ganesh Charts",
   "description": "Screener CSV to daily + weekly NSE chart PDF",
-  "start_url": "./",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
