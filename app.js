@@ -5516,6 +5516,18 @@ window.addEventListener("resize", () => { if (BREADTH) renderLedger(); });
   };
 }
 loadStocks();
+// opened from the website with #chart=SYMBOL&list=A,B,C → show that chart, ‹ › through the list
+function openFromHash() {
+  const m = /[#&]chart=([^&]+)/.exec(location.hash || ""); if (!m) return;
+  const sym = decodeURIComponent(m[1]).toUpperCase();
+  const lm = /[&#]list=([^&]*)/.exec(location.hash || "");
+  const list = (lm ? decodeURIComponent(lm[1]).split(",") : [sym]).map(x => x.trim().toUpperCase()).filter(Boolean);
+  if (!list.includes(sym)) list.unshift(sym);
+  history.replaceState(null, "", location.pathname + location.search);
+  openChartWin(sym, { kind: "list", name: "From the website", symbols: list, item: s => ({ symbol: s }) });
+}
+window.addEventListener("hashchange", openFromHash);
+setTimeout(openFromHash, 300);
 
 
 /* ───────── Layout: bottom tab bar (Market · Scanner · Watchlists · Charts PDF) + light / dark mode ───────── */

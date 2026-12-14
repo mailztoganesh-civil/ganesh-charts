@@ -9,6 +9,16 @@ const fmtD = d => { const [y, m, dd] = d.split("-"); return `${+dd} ${MON[+m - 1
 const sgn = v => (v > 0 ? "+" : "") + v;
 const css = (n, f) => (getComputedStyle(document.documentElement).getPropertyValue(n).trim() || f);
 const tv = s => `https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(s)}`;
+// members (this device has the app's access key) open stocks in their own Ganesh Charts chart, with ‹ › through the list;
+// visitors open TradingView
+const MEMBER = (() => { try { return !!localStorage.getItem("gc:apiKey"); } catch { return false; } })();
+function stockLink(a, sym, list) {
+  if (MEMBER) {
+    const L = (list && list.length ? list : [sym]).slice(0, 300);
+    a.href = `app.html#chart=${encodeURIComponent(sym)}&list=${encodeURIComponent(L.join(","))}`;
+  } else { a.href = tv(sym); a.target = "_blank"; a.rel = "noopener"; }
+  return a;
+}
 const BITS = { "1m": 1, "3m": 2, "6m": 4, "52": 8 };
 const WIN = { "1m": ["h1m", "l1m", "1-month"], "6m": ["h6m", "l6m", "6-month"], "52": ["h52", "l52", "52-week"] };
 
@@ -28,11 +38,11 @@ async function getJson(p) { try { const r = await fetch(`${p}?t=${Math.floor(Dat
 })();
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function chip(sym, label) {
-  const a = el("a"); a.href = tv(sym); a.target = "_blank"; a.rel = "noopener";
+function chip(sym, label, list) {
+  const a = stockLink(el("a"), sym, list);
   a.append(el("b", null, sym)); if (label) a.append(" ", el("span", null, label)); return a;
 }
-function chips(box, arr, fmt, limit) { box.innerHTML = ""; arr.slice(0, limit || arr.length).forEach(([s, v]) => box.append(chip(s, fmt(v)))); }
+function chips(box, arr, fmt, limit) { box.innerHTML = ""; const L = arr.map(x => x[0]); arr.slice(0, limit || arr.length).forEach(([s, v]) => box.append(chip(s, fmt(v), L))); }
 function panel(host, title, arr, fmt) {
   host.innerHTML = "";
   const p = el("div", "panel"), h = el("div", "ph"), x = el("button", null, "Close");
@@ -218,7 +228,7 @@ function renderRsUp() {
   groups.forEach(([name, list]) => {
     list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
     const g = el("div", "rsug"), h = el("h4"); h.append(name, " ", el("span", null, `${list.length}`)); const c = el("div", "chips");
-    list.forEach(([s, e]) => c.append(chip(s, `RS ${e.rs} (+${e.rs - e.rsw})`)));
+    const L = list.map(x => x[0]); list.forEach(([s, e]) => c.append(chip(s, `RS ${e.rs} (+${e.rs - e.rsw})`, L)));
     g.append(h, c); box.append(g);
   });
   if (!arr.length) box.append(el("div", "empty", "No stocks pass — try a smaller rise."));
@@ -277,7 +287,7 @@ function renderScans() {
       tb.innerHTML = "";
       const hr = tb.insertRow(); for (const [t, r] of [["Stock"], ["Setup"], ["Buy", 1], ["Risk", 1]]) { const c = hr.insertCell(); c.textContent = t; c.style.color = "var(--sec)"; c.style.fontSize = "11px"; if (r) c.className = "r"; }
       m.results.slice(0, shown).forEach(r => {
-        const tr = tb.insertRow(), a = el("a", null, r.symbol); a.href = tv(r.symbol); a.target = "_blank"; a.rel = "noopener";
+        const tr = tb.insertRow(), a = stockLink(el("a", null, r.symbol), r.symbol, m.results.map(x => x.symbol));
         tr.insertCell().append(a);
         const buy = r.trigger ?? r.entry ?? r.pivot ?? r.level, sl = r.sl ?? r.stop, risk = r.risk ?? r.stopPct;
         const tag = (r.tags || []).find(t => !/^Match|^Weak/.test(t)) || r.status || "";
