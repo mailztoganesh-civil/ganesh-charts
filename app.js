@@ -1063,19 +1063,24 @@ function analyseBottom(c, cfg) {
 
   /* ── A: the 4th base. Walk the fall from the 52-week high, counting bases that broke to a new low ── */
   if (cfg.show !== "climax") (() => {
-    let runLow = L[hiIdx], lowAt = hiIdx, since = 0, bases = 0, baseHi = H[hiIdx];
+    // a base = minBase+ days without a new low; it counts once price later breaks 3%+ below it
+    // (small undercuts of a few % are part of the same base, not a new step)
+    let runLow = L[hiIdx], lowAt = hiIdx, since = 0, bases = 0, baseHi = H[hiIdx], cand = null;
     const baseLog = [];
     for (let j = hiIdx + 1; j <= k - 1; j++) {
+      if (cand && L[j] < cand.lo * 0.97) { bases++; baseLog.push(cand); cand = null; }
       if (L[j] < runLow * 0.997) {                                    // a new low
-        if (since >= cfg.minBase) { bases++; baseLog.push({ from: lowAt, to: j - 1, hi: baseHi, lo: runLow }); }
+        if (since >= cfg.minBase && !cand) cand = { from: lowAt, hi: baseHi, lo: runLow };
+        if (cand && L[j] >= cand.lo * 0.97) { runLow = L[j]; since = 0; continue; }   // undercut inside the same base
         runLow = L[j]; lowAt = j; since = 0; baseHi = H[j];
       } else { since++; baseHi = Math.max(baseHi, H[j]); }
     }
+    if (cand) { lowAt = cand.from; baseHi = Math.max(baseHi, cand.hi); since = k - 1 - cand.from; }
     if (aboveLow > cfg.nearLow + 15) return;
     if (since < cfg.minBase - 1) return;                               // still falling: no base now
     if (L[k] < runLow * 0.997) return;                                 // broke down today
     const width = (baseHi / runLow - 1) * 100;
-    if (width > cfg.range * 1.6) return;
+    if (width > cfg.range || since > 45) return;                       // a base is tight and not months long
     const baseNo = bases + 1;
     if (bases < cfg.bases) return;
     const breakout = close > baseHi;
