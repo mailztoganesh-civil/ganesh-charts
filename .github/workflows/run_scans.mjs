@@ -11,7 +11,7 @@ const ROOT = process.env.GITHUB_WORKSPACE || process.cwd();
 const OUT = path.join(ROOT, "data", "scans.json");
 const LIMIT = parseInt(process.env.LIMIT || "0", 10);
 const CONC = parseInt(process.env.CONCURRENCY || "6", 10);
-const MODES = (process.env.MODES || "kell,qulla,start,startlive,smc,tight,undercut,flag,manas,india,rvol,vcp,base,canslim").split(",");
+const MODES = (process.env.MODES || "bottom,kell,qulla,start,startlive,smc,tight,undercut,flag,manas,india,rvol,vcp,base,canslim").split(",");
 
 /* ── a fake page: element values come from index.html, everything else is a harmless no-op ── */
 const html = fs.readFileSync(path.join(ROOT, "app.html"), "utf8");
@@ -107,6 +107,7 @@ const cfgs = {};
 const safe = (k, f) => { try { cfgs[k] = f(); } catch (e) { console.error(`settings ${k}:`, e.message); } };
 safe("start", () => ({ ...call("startSettings()"), when: "ready" }));
 safe("startlive", () => ({ ...call("startSettings()"), when: "3" }));
+safe("bottom", () => ({ ...call("bottomSettings()"), show: "all" }));
 safe("kell", () => ({ ...call("kellSettings()"), show: "all" }));
 safe("qulla", () => ({ ...call("qullaSettings()"), show: "all" }));
 safe("smc", () => ({ ...call("smcSettings()"), show: "all" }));
@@ -132,6 +133,7 @@ const run = async () => {
   console.log(`Fundamentals: ${app("FUND") ? "ok" : "not available"}`);
   const fn = {
     start: c => call("analyseStart")(c, cfgs.start), startlive: c => call("analyseStart")(c, cfgs.startlive),
+    bottom: (c, sym) => { cfgs.bottom._sym = sym; return call("analyseBottom")(c, cfgs.bottom); },
     kell: (c, sym) => { cfgs.kell._sym = sym; return call("analyseKell")(c, cfgs.kell, nifty); },
     qulla: c => call("analyseQulla")(c, cfgs.qulla),
     smc: c => call("analyseSmc")(c, cfgs.smc), tight: c => call("analyseTight")(c, cfgs.tight), undercut: c => call("analyseUndercut")(c, cfgs.undercut),
@@ -140,7 +142,7 @@ const run = async () => {
     vcp: c => call("analyseVcp")(c, cfgs.vcp, nifty), base: c => call("analyseBase")(c, cfgs.base, nifty),
     canslim: (c, sym) => { cfgs.canslim._sym = sym; return call("analyseCanslim")(c, cfgs.canslim, nifty); },
   };
-  const tallied = new Set(["vcp", "flag", "undercut", "tight", "smc", "qulla", "kell"]);
+  const tallied = new Set(["vcp", "flag", "undercut", "tight", "smc", "qulla", "kell", "bottom"]);
   const res = {}, tally = {}, errs = {};
   for (const m of MODES) { res[m] = []; tally[m] = {}; }
   const allRs = [];

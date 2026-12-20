@@ -260,6 +260,7 @@ for (const id of ["rsMin", "rsInd"]) $(id).addEventListener("change", () => { rs
 $("rsMore").onclick = () => { rsShown += 150; renderRs(); };
 
 const SCANS = [
+  ["bottom", "Bottom finder", "4th base of a fall, or a selling climax (sharpest fall on the highest volume) — buy the break, stop at the low."],
   ["kell", "First base after the turn", "Kell cycle: beaten down, turned up above the 9/21/50 EMA, now in its 1st–2nd base."],
   ["qulla", "Qullamaggie setups", "Breakouts after a big move, and episodic pivots (10%+ gaps on big volume)."],
   ["tight", "Tight near highs", "Tight range just under the high — anticipated breakouts."],

@@ -435,6 +435,7 @@
     <h2>Scanner</h2>
     <label class="vlab" for="vMode">Style</label>
     <select id="vMode" class="vsel">
+      <option value="bottom">Bottom finder — 4th base / selling climax</option>
       <option value="kell">First base after the turn (Kell cycle, 9/21/50 EMA)</option>
       <option value="qulla">Qullamaggie — breakouts &amp; episodic pivots</option>
       <option value="smc">Smart Money — CHoCH + gap (FVG) buy</option>
@@ -559,6 +560,16 @@
         <label>Target <input type="number" id="smRR" value="2.5" min="1" step="0.5"> × risk</label>
         <label>Min 20-day turnover ₹ <input type="number" id="smTurn" value="5" min="0"> Cr</label>
         <label>Min price ₹ <input type="number" id="smMinPrice" value="20" min="0"></label>
+      </div>
+      <div class="vgrid" id="setBottom" hidden>
+        <label>Show <select id="btShow"><option value="all">4th base + selling climax</option><option value="base">4th base only</option><option value="climax">Selling climax only</option></select></label>
+        <label>Fell at least <input type="number" id="btDrop" value="25" min="5" max="90"> % from the 52-week high</label>
+        <label>Bases that broke down before ≥ <input type="number" id="btBases" value="3" min="1" max="8"> <span class="small">(3 = now in the 4th base)</span></label>
+        <label>A base = at least <input type="number" id="btMinBase" value="6" min="3" max="40"> days without a new low, no wider than <input type="number" id="btRange" value="15" min="3" max="40"> %</label>
+        <label>Price within <input type="number" id="btNearLow" value="20" min="3" max="60"> % of the 52-week low</label>
+        <label>Climax: at least <input type="number" id="btRun" value="5" min="3" max="12"> red days in a row, in the last <input type="number" id="btClimaxDays" value="7" min="1" max="20"> days</label>
+        <label>Min 20-day turnover ₹ <input type="number" id="btTurn" value="5" min="0"> Cr</label>
+        <label>Min price ₹ <input type="number" id="btMinPrice" value="20" min="0"></label>
       </div>
       <div class="vgrid" id="setKell" hidden>
         <label>Show <select id="kShow"><option value="all">Ready + forming + broke out</option><option value="ready">Ready at the pivot only</option><option value="bo">Broke out today only</option></select></label>
@@ -786,7 +797,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 80 · Website stocks open your charts · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
+  <p class="small" style="text-align:center">Version 81 · Bottom finder · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -860,8 +871,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=80"></script>
-<script src="app.js?v=80"></script>
+<script src="symbols.js?v=81"></script>
+<script src="app.js?v=81"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
