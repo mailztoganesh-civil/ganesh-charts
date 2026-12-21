@@ -563,10 +563,10 @@
         <label>Min price ₹ <input type="number" id="smMinPrice" value="20" min="0"></label>
       </div>
       <div class="vgrid" id="setEp" hidden>
-        <label>Show <select id="epShow"><option value="all">EP today + days 2–5 holding</option><option value="today">EP today only</option></select></label>
+        <label>Show <select id="epShow"><option value="all">All: EP today, days 2–5, delayed EPs</option><option value="today">EP today only</option><option value="fresh">Fresh EPs only (no DEP)</option></select></label>
         <label>Up at least <input type="number" id="epGain" value="8" min="1" step="1"> % in the day, gap ≥ <input type="number" id="epGap" value="0" min="0" step="1"> %</label>
         <label>Volume ≥ <input type="number" id="epVol" value="3" min="0.5" step="0.5">× the 50-day average</label>
-        <label>EP in the last <input type="number" id="epDays" value="5" min="1" max="20"> days</label>
+        <label>Fresh EP in the last <input type="number" id="epDays" value="5" min="1" max="20"> days · delayed EP (DEP) up to <input type="number" id="epDep" value="60" min="0" max="120"> days back</label>
         <label>Neglected: up no more than <input type="number" id="epNeglect" value="20" min="0" max="500"> % in the 3 months before</label>
         <label>Shortlist: match ≥ <input type="number" id="epScore" value="60" min="0" max="100" step="5"> %</label>
         <label>Min 20-day turnover ₹ <input type="number" id="epTurn" value="5" min="0"> Cr</label>
@@ -808,7 +808,7 @@
     <div id="downloads"></div>
     <button class="link" id="clearSaved" type="button">Delete saved PDFs</button>
   </section>
-  <p class="small" style="text-align:center">Version 83 · Episodic pivot · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
+  <p class="small" style="text-align:center">Version 84 · Episodic pivot types + DEP · <a href="#" id="keyLink" onclick="changeApiKey();return false;">Access key</a></p>
 </main>
 <nav class="tabbar" role="tablist" aria-label="Sections">
   <button type="button" class="tb" role="tab" data-go="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Market</button>
@@ -882,8 +882,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=83"></script>
-<script src="app.js?v=83"></script>
+<script src="symbols.js?v=84"></script>
+<script src="app.js?v=84"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

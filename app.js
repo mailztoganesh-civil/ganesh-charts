@@ -1032,6 +1032,7 @@ function epSettings() {
     gap: Math.max(0, parseFloat($("epGap").value) || 0),
     vol: Math.max(0.5, parseFloat($("epVol").value) || 3),
     days: clampInt($("epDays").value, 1, 20, 5),
+    dep: clampInt($("epDep").value, 0, 120, 60),
     neglect: clampInt($("epNeglect").value, 0, 500, 20),
     minScore: clampInt($("epScore").value, 0, 100, 60),
     turn: Math.max(0, parseFloat($("epTurn").value) || 0),
@@ -1049,7 +1050,8 @@ function analyseEp(c, cfg) {
   if (cfg._sym && /ETF|BEES|NIFTY|IETF|LIQUID|GILT/i.test(cfg._sym)) return fail("liq");
   const part = (v, good, bad) => Math.max(0, Math.min(1, (v - bad) / (good - bad)));
   let why = "none";
-  for (let d = k; d >= Math.max(130, k - cfg.days + 1); d--) {
+  // look back for the latest EP: days 1–5 = fresh EP; older (up to cfg.dep days) = possible delayed EP (DEP)
+  for (let d = k; d >= Math.max(130, k - Math.max(cfg.days, cfg.dep) + 1); d--) {
     const gain = (C[d] / C[d - 1] - 1) * 100, gap = (O[d] / C[d - 1] - 1) * 100;
     if (gain < cfg.gain || gap < cfg.gap) continue;
     const v50 = smaAt(V, d - 1, 50) || 1, vr = V[d] / v50;
@@ -1060,7 +1062,8 @@ function analyseEp(c, cfg) {
     const before6 = (C[d - 1] / C[d - 127] - 1) * 100;
     if (before > cfg.neglect * 2.5) { why = "ran"; continue; }
     let held = true; for (let j = d + 1; j <= k; j++) if (C[j] < L[d]) held = false;
-    if (!held) { why = "failed"; continue; }
+    if (!held) { if (k - d < cfg.days) why = "failed"; return fail(why === "none" ? "failed" : why); }
+    let vYear = 0; for (let j = Math.max(0, d - 250); j < d; j++) vYear = Math.max(vYear, V[j]);
     const pos = H[d] > L[d] ? (C[d] - L[d]) / (H[d] - L[d]) : 1;          // close near the high?
     const f = cfg._fund || null, q = f && f.qTable && f.qTable.length ? f.qTable[f.qTable.length - 1] : null;
     const pat = q && q.patYoY != null ? q.patYoY : null, sales = q && q.salesYoY != null ? q.salesYoY : null;
@@ -1079,15 +1082,37 @@ function analyseEp(c, cfg) {
     const age = k - d;
     if (cfg.show === "today" && age > 0) return fail("none");
     let hiSince = 0; for (let j = d; j <= k; j++) hiSince = Math.max(hiSince, H[j]);
-    const status = age === 0 ? "ep" : close >= hiSince * 0.97 ? "holdhigh" : "hold";
-    const trigger = hiSince * 1.001, sl = L[d] * 0.995, risk = (trigger - sl) / trigger * 100;
+    let status = age === 0 ? "ep" : close >= hiSince * 0.97 ? "holdhigh" : "hold";
+    let depBase = null;
+    if (age >= cfg.days) {
+      // delayed EP: the EP happened weeks ago, the stock rested above the EP-day low, and now it is
+      // breaking out (or pressed under) the high made since the EP
+      if (cfg.show === "fresh") return fail("none");
+      let hiPrev = 0; for (let j = d; j <= k - 1; j++) hiPrev = Math.max(hiPrev, H[j]);
+      let hiAt = d; for (let j = d; j <= k - 1; j++) if (H[j] >= hiPrev * 0.99) { hiAt = j; break; }   // first time it got there
+      const rest = k - 1 - hiAt;                                         // days since that high
+      let lowRest = Infinity; for (let j = hiAt; j <= k; j++) lowRest = Math.min(lowRest, L[j]);
+      const depth = (1 - lowRest / hiPrev) * 100;
+      if (rest < 5 || depth > 30) return fail("none");
+      if (close > hiPrev && V[k] >= 1.3 * (smaAt(V, k - 1, 50) || 1)) status = "dep";
+      else if (close >= hiPrev * 0.95 && close <= hiPrev) status = "depready";
+      else return fail("none");
+      depBase = { from: ymd(c[hiAt].date), hi: hiPrev, lo: lowRest, days: rest, depth: Math.round(depth * 10) / 10 };
+      hiSince = status === "dep" ? close : hiPrev;
+    }
+    const monster = vr >= 9 && V[d] >= vYear;                              // Bonde's "9 million volume" EP
+    const sugar = close <= 150;                                            // low-priced "sugar baby"
+    const type = status === "dep" || status === "depready" ? "Delayed EP (DEP)" : earn ? "Classical EP (earnings)" : monster ? "9M-volume EP" : "EP (news / story)";
+    const trigger = status === "dep" ? close : hiSince * 1.001;
+    const sl = depBase ? Math.max(L[d], depBase.lo) * 0.995 : L[d] * 0.995, risk = (trigger - sl) / trigger * 100;
     const weak = Object.entries(parts).filter(([, [p]]) => p < 0.6).map(([x]) => ({ gain: "small move", vol: "volume", neglect: "ran up before", close: "weak close", gap: "no gap", earn: "no earnings jump" })[x]);
     return {
-      fails: [], mode: "ep", status, score, close, date: ymd(c[k].date), epDate: ymd(c[d].date), age,
+      fails: [], mode: "ep", status, score, close, date: ymd(c[k].date), epDate: ymd(c[d].date), age, type, monster, sugar, depBase,
       gain: Math.round(gain * 10) / 10, gap: Math.round(gap * 10) / 10, vr: Math.round(vr * 10) / 10, biggest, before: Math.round(before), before6: Math.round(before6),
       pos: Math.round(pos * 100), epHigh: H[d], epLow: L[d], trigger, sl, risk: Math.round(risk * 10) / 10, pat, sales, qd: q ? q.d : null,
       turn: Math.round(turnover * 10) / 10, dist: Math.round((trigger - close) / trigger * 1000) / 10, near: weak.length ? weak.join(", ") : null,
-      tags: [`Match ${score}%`, age === 0 ? "EP today" : `EP ${age}d ago \u00B7 holding`, `+${gain.toFixed(1)}% day`, gap >= 0.5 ? `Gap +${gap.toFixed(1)}%` : "No gap",
+      tags: [`Match ${score}%`, type, status === "dep" ? "DEP breakout today" : status === "depready" ? `Pressed under the high (${depBase.days}-day rest)` : age === 0 ? "EP today" : `EP ${age}d ago \u00B7 holding`,
+        ...(monster ? ["Monster volume (9\u00D7+, biggest in a year)"] : []), ...(sugar ? ["Sugar baby (low price)"] : []), `+${gain.toFixed(1)}% day`, gap >= 0.5 ? `Gap +${gap.toFixed(1)}%` : "No gap",
         `Vol ${vr.toFixed(1)}\u00D7${biggest ? " \u00B7 biggest in 6m" : ""}`, before <= cfg.neglect ? `Neglected (${before >= 0 ? "+" : ""}${Math.round(before)}% in 3m)` : `Up ${Math.round(before)}% in 3m before`,
         ...(pat != null ? [`Profit ${pat >= 0 ? "+" : ""}${Math.round(pat)}% YoY`] : []), ...(sales != null ? [`Sales ${sales >= 0 ? "+" : ""}${Math.round(sales)}% YoY`] : []),
         ...(weak.length ? [`Weak: ${weak.join(", ")}`] : [])],
@@ -3610,7 +3635,9 @@ async function showVcpAt(sym, n, force) {
   };
   let mark;
   if (r.mode === "ep") {
-    add("Setup", "Episodic pivot (Pradeep Bonde / Stockbee)", "up");
+    add("Setup", `${r.type || "Episodic pivot"} \u2014 Pradeep Bonde / Stockbee`, "up");
+    if (r.depBase) add("Delayed EP", `rested ${r.depBase.days} days, ${r.depBase.depth}% deep, above the EP-day low \u00B7 ${r.status === "dep" ? "broke out today" : "pressed under the high \u20B9" + r.depBase.hi.toFixed(2)}`, "up");
+    if (r.monster || r.sugar) add("Type", [r.monster ? "Monster volume (Bonde\u2019s 9-million-volume EP)" : "", r.sugar ? "Sugar baby: low-priced, these can run 100\u2013300%" : ""].filter(Boolean).join(" \u00B7 "), "up");
     add("Match", `${r.score}%${r.near ? ` \u00B7 weak: ${r.near}` : " \u00B7 all his rules met"}`, r.score >= 85 ? "up" : r.score < 70 ? "down" : "");
     add("EP day", `${fmtD(r.epDate)} \u00B7 +${r.gain}% ${r.gap >= 0.5 ? `(gap +${r.gap}%)` : "(no gap)"} \u00B7 closed in the top ${100 - r.pos}% of the day`, "up");
     add("Volume", `${r.vr}\u00D7 the 50-day average${r.biggest ? " \u00B7 biggest in 6 months" : ""}`, r.vr >= 3 ? "up" : "");
@@ -3619,9 +3646,10 @@ async function showVcpAt(sym, n, force) {
     add("Buy above", `\u20B9${r.trigger.toFixed(2)} (${r.age === 0 ? "tomorrow, above the EP-day high" : "the high since the EP"})`, "up");
     add("Stop", `\u20B9${r.sl.toFixed(2)} \u00B7 EP-day low`);
     add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 12 ? "down" : "");
-    add("Plan", "Hold while it stays above the EP-day low; trail with the 10 / 20-day once it moves. Take part profits into big spikes.");
+    add("Plan", "Most of an EP move comes in the first 14\u201315 days: hold while it stays above the EP-day low, take part profits into 20\u201350% spikes, and trail the rest with the 10 / 20-day. Wide stop \u2192 smaller position.");
     $("cwNote").textContent = "Pradeep Bonde\u2019s episodic pivot: a big surprise (results, orders, news) makes a neglected stock jump 8%+ on the biggest volume in months. The market re-rates it, and the move often lasts weeks. Check the news behind the gap \u2014 the catalyst matters most.";
-    mark = { triDates: [r.epDate], triMain: r.epDate, lines: [{ price: r.trigger, label: "Buy above", color: "rgb(18,140,51)" }, { price: r.sl, label: "Stop (EP low)", color: "rgb(217,26,26)" }] };
+    mark = { triDates: [r.epDate], triMain: r.epDate, lines: [{ price: r.trigger, label: r.status === "dep" ? "Entry (DEP)" : "Buy above", color: "rgb(18,140,51)" }, { price: r.sl, label: r.depBase ? "Stop" : "Stop (EP low)", color: "rgb(217,26,26)" }],
+      ...(r.depBase ? { zones: [{ from: r.depBase.from, lo: r.depBase.lo, hi: r.depBase.hi, color: "rgba(109,40,217,0.12)", text: "rgb(91,33,182)", label: "DEP BASE" }] } : {}) };
   } else if (r.mode === "bottom") {
     const cl = r.setup === "climax";
     add("Setup", cl ? "Selling climax (the sharpest fall)" : `The ${r.baseNo}${r.baseNo === 2 ? "nd" : r.baseNo === 3 ? "rd" : "th"} base of the fall`, "up");
@@ -4583,7 +4611,7 @@ const UC_ORDER = { reclaim: 0, watch: 1, inrange: 2, breakout: 3, base: 4 };
 const SMC_ORDER = { inzone: 0, waiting: 1, intrade: 2 };
 const QULLA_ORDER = { ep: 0, breakout: 1, ready: 2, ephold: 3, weakbo: 4 };
 const KELL_ORDER = { ready: 0, breakout: 1, forming: 2, weakbo: 3 };
-const EP_ORDER = { ep: 0, holdhigh: 1, hold: 2 };
+const EP_ORDER = { ep: 0, dep: 1, holdhigh: 2, depready: 3, hold: 4 };
 const BOTTOM_ORDER = { breakout: 0, climaxrev: 1, ready: 2, climaxheld: 3, climax: 4, weakbo: 5, forming: 6 };
 const sortVcp = arr => [...arr].sort((a, b) => a.mode === "ep"
   ? (EP_ORDER[a.status] - EP_ORDER[b.status]) || (b.score - a.score)
@@ -4695,11 +4723,11 @@ function scanRowEl(r) {
     row.innerHTML = `<b></b><span class="itags"></span><span class="ilev"></span><span class="vdist"></span>`;
     row.querySelector("b").textContent = r.symbol;
     const tg = row.querySelector(".itags");
-    r.tags.forEach((t, i) => { const sp = document.createElement("span"); sp.className = "tag" + (i === 0 ? (r.score >= 85 ? " ib" : r.score >= 70 ? " pd" : "") : i === 1 && r.status === "ep" ? " ib" : t.startsWith("Weak") ? " miss" : /^Profit \+|^Sales \+|biggest|Neglected/.test(t) ? " pd" : ""); sp.textContent = t; tg.appendChild(sp); });
+    r.tags.forEach((t, i) => { const sp = document.createElement("span"); sp.className = "tag" + (i === 0 ? (r.score >= 85 ? " ib" : r.score >= 70 ? " pd" : "") : i === 1 ? " ib" : i === 2 && (r.status === "ep" || r.status === "dep") ? " ib" : t.startsWith("Weak") ? " miss" : /^Profit \+|^Sales \+|biggest|Neglected/.test(t) ? " pd" : ""); sp.textContent = t; tg.appendChild(sp); });
     row.querySelector(".ilev").textContent = `Buy above \u20B9${r.trigger.toFixed(2)} \u00B7 stop \u20B9${r.sl.toFixed(2)} (EP-day low) \u00B7 risk ${r.risk.toFixed(1)}%`;
     const dd = row.querySelector(".vdist");
-    dd.textContent = r.status === "ep" ? "Today" : `Day ${r.age + 1}`;
-    if (r.status === "ep") dd.classList.add("up");
+    dd.textContent = r.status === "ep" ? "Today" : r.status === "dep" ? "DEP today" : r.status === "depready" ? `${Math.abs(r.dist).toFixed(1)}% to trigger` : `Day ${r.age + 1}`;
+    if (r.status === "ep" || r.status === "dep") dd.classList.add("up");
     return row;
   }
   if (r.mode === "bottom") {
@@ -4888,7 +4916,7 @@ function vcpModeUI() {
   $("setIndia").hidden = m !== "india"; $("setVcp").hidden = m !== "vcp"; $("setRvol").hidden = m !== "rvol";
   $("learnBox").hidden = m !== "learned"; $("setLearned").hidden = m !== "learned"; $("setManas").hidden = m !== "manas"; $("setFlag").hidden = m !== "flag"; $("setBase").hidden = m !== "base"; $("setCanslim").hidden = m !== "canslim"; $("setStart").hidden = m !== "start"; $("setUc").hidden = m !== "undercut"; $("setTight").hidden = m !== "tight"; $("drawBox").hidden = m !== "draw"; $("setSmc").hidden = m !== "smc"; $("setQulla").hidden = m !== "qulla"; $("setKell").hidden = m !== "kell"; $("setBottom").hidden = m !== "bottom"; $("setEp").hidden = m !== "ep";
   if (m === "ep") {
-    $("vDesc").textContent = "Episodic pivot (Pradeep Bonde / Stockbee). A big surprise \u2014 results, an order, news \u2014 makes a NEGLECTED stock (flat or down for months) jump 8%+ in a day, usually on a gap, on the biggest volume in months, closing near the high. Buy the next day above the EP-day high, or on days 2\u20135 while it holds the EP-day low; stop = EP-day low. Strongest with a big earnings jump (shown from the quarterly results). Run after 3:30 pm.";
+    $("vDesc").textContent = "Episodic pivot (Pradeep Bonde / Stockbee) \u2014 types: CLASSICAL EP (earnings / sales jump), 9M-VOLUME EP (monster volume, biggest in a year), STORY EP (news / theme), DELAYED EP (rests for weeks above the EP-day low, then breaks out), SUGAR BABY (low-priced, can run 100\u2013300%). A big surprise \u2014 results, an order, news \u2014 makes a NEGLECTED stock (flat or down for months) jump 8%+ in a day, usually on a gap, on the biggest volume in months, closing near the high. Buy the next day above the EP-day high, or on days 2\u20135 while it holds the EP-day low; stop = EP-day low. Strongest with a big earnings jump (shown from the quarterly results). Run after 3:30 pm.";
     try { localStorage.setItem("gc:vcpmode", m); } catch {}
     if (typeof eveUI === "function") eveUI();
     return;
