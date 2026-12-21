@@ -1,0 +1,29 @@
+name: Demo data (temporary)
+on: { push: { branches: [demo-data] } }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install yfinance pandas
+      - name: Fetch
+        run: |
+          python - <<'PY'
+          import json, yfinance as yf, os
+          syms="TATAPOWER TATASTEEL PGHL KALYANKJIL ICICIBANK CAPLIPOINT MODEFENCE PNB AEGISLOG ICIL AGARWALEYE BLSE PVRINOX BSE BBOX RELIANCE HDFCBANK TCS INFY ITC NATCOPHARM SASKEN".split()
+          os.makedirs("out", exist_ok=True)
+          for s in syms:
+              for iv in ("1d","1wk"):
+                  df=yf.download(s+".NS", period="5y", interval=iv, auto_adjust=False, progress=False)
+                  if df is None or df.empty: print("none",s,iv); continue
+                  if hasattr(df.columns,"levels"): df.columns=df.columns.get_level_values(0)
+                  c=[]
+                  for t,r in df.iterrows():
+                      if any(v!=v for v in (r.Open,r.High,r.Low,r.Close)): continue
+                      c.append({"time":int(t.timestamp())+9*3600,"open":round(float(r.Open),2),"high":round(float(r.High),2),"low":round(float(r.Low),2),"close":round(float(r.Close),2),"volume":int(r.Volume or 0)})
+                  json.dump({"symbol":s,"candles":c},open(f"out/{s}_{iv}.json","w"))
+                  print(s,iv,len(c))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-data, path: out }
