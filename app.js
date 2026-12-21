@@ -1016,6 +1016,86 @@ function analyseTight(c, cfg) {
   };
 }
 
+/* ───────── Episodic Pivot (Pradeep Bonde / Stockbee) ─────────
+ * A big surprise — results, an order, a policy change — makes a NEGLECTED stock (flat or falling for months)
+ * jump 8%+ in a day, usually on a gap, on the biggest volume in months, closing near the high. That re-rating
+ * often starts a multi-week move. Buy the next day above the EP-day high (or on day 2–5 while it holds the
+ * EP-day low); stop = EP-day low. Strongest when the catalyst is a big earnings jump. */
+const EP_RULES = {
+  data: "Not enough history", liq: "Price / liquidity too low", none: "No 8%+ day on huge volume in the window",
+  vol: "Volume not big enough (not the biggest in months)", ran: "Already ran up before (not neglected)", failed: "Closed below the EP-day low (failed)",
+};
+function epSettings() {
+  return {
+    show: $("epShow").value,
+    gain: Math.max(1, parseFloat($("epGain").value) || 8),
+    gap: Math.max(0, parseFloat($("epGap").value) || 0),
+    vol: Math.max(0.5, parseFloat($("epVol").value) || 3),
+    days: clampInt($("epDays").value, 1, 20, 5),
+    neglect: clampInt($("epNeglect").value, 0, 500, 20),
+    minScore: clampInt($("epScore").value, 0, 100, 60),
+    turn: Math.max(0, parseFloat($("epTurn").value) || 0),
+    minPrice: Math.max(0, parseFloat($("epMinPrice").value) || 0),
+  };
+}
+function analyseEp(c, cfg) {
+  const fail = f => ({ fails: [f] });
+  const n = c.length;
+  if (n < 130) return fail("data");
+  const O = c.map(x => x.open || x.close), H = c.map(x => x.high), L = c.map(x => x.low), C = c.map(x => x.close), V = c.map(x => x.volume || 0);
+  const k = n - 1, close = C[k];
+  const turnover = close * smaAt(V, k, 20) / 1e7;
+  if (close < cfg.minPrice || turnover < cfg.turn) return fail("liq");
+  if (cfg._sym && /ETF|BEES|NIFTY|IETF|LIQUID|GILT/i.test(cfg._sym)) return fail("liq");
+  const part = (v, good, bad) => Math.max(0, Math.min(1, (v - bad) / (good - bad)));
+  let why = "none";
+  for (let d = k; d >= Math.max(130, k - cfg.days + 1); d--) {
+    const gain = (C[d] / C[d - 1] - 1) * 100, gap = (O[d] / C[d - 1] - 1) * 100;
+    if (gain < cfg.gain || gap < cfg.gap) continue;
+    const v50 = smaAt(V, d - 1, 50) || 1, vr = V[d] / v50;
+    let vMax = 0; for (let j = d - 120; j < d; j++) vMax = Math.max(vMax, V[j]);
+    const biggest = V[d] >= vMax;
+    if (vr < cfg.vol * 0.7) { why = "vol"; continue; }
+    const before = (C[d - 1] / C[d - 64] - 1) * 100;                    // the 3 months before: neglected?
+    const before6 = (C[d - 1] / C[d - 127] - 1) * 100;
+    if (before > cfg.neglect * 2.5) { why = "ran"; continue; }
+    let held = true; for (let j = d + 1; j <= k; j++) if (C[j] < L[d]) held = false;
+    if (!held) { why = "failed"; continue; }
+    const pos = H[d] > L[d] ? (C[d] - L[d]) / (H[d] - L[d]) : 1;          // close near the high?
+    const f = cfg._fund || null, q = f && f.qTable && f.qTable.length ? f.qTable[f.qTable.length - 1] : null;
+    const pat = q && q.patYoY != null ? q.patYoY : null, sales = q && q.salesYoY != null ? q.salesYoY : null;
+    const earn = pat != null && pat >= 25 || sales != null && sales >= 20;
+    const parts = {
+      gain: [part(gain, cfg.gain * 1.5, cfg.gain * 0.9), 20],
+      vol: [Math.min(part(vr, cfg.vol * 1.7, cfg.vol * 0.7), biggest ? 1 : 0.7), 25],
+      neglect: [part(-before, -Math.min(0, cfg.neglect * 0.25), -cfg.neglect * 2.5), 20],
+      close: [part(pos, 0.7, 0.2), 15],
+      gap: [part(gap, Math.max(cfg.gap, 3) * 1.5, 0), 10],
+      earn: [pat == null && sales == null ? 0.5 : earn ? 1 : 0.2, 10],
+    };
+    let sc = 0, w = 0; for (const [p, wt] of Object.values(parts)) { sc += p * wt; w += wt; }
+    const score = Math.round(sc / w * 100);
+    if (score < cfg.minScore) { why = "vol"; continue; }
+    const age = k - d;
+    if (cfg.show === "today" && age > 0) return fail("none");
+    let hiSince = 0; for (let j = d; j <= k; j++) hiSince = Math.max(hiSince, H[j]);
+    const status = age === 0 ? "ep" : close >= hiSince * 0.97 ? "holdhigh" : "hold";
+    const trigger = hiSince * 1.001, sl = L[d] * 0.995, risk = (trigger - sl) / trigger * 100;
+    const weak = Object.entries(parts).filter(([, [p]]) => p < 0.6).map(([x]) => ({ gain: "small move", vol: "volume", neglect: "ran up before", close: "weak close", gap: "no gap", earn: "no earnings jump" })[x]);
+    return {
+      fails: [], mode: "ep", status, score, close, date: ymd(c[k].date), epDate: ymd(c[d].date), age,
+      gain: Math.round(gain * 10) / 10, gap: Math.round(gap * 10) / 10, vr: Math.round(vr * 10) / 10, biggest, before: Math.round(before), before6: Math.round(before6),
+      pos: Math.round(pos * 100), epHigh: H[d], epLow: L[d], trigger, sl, risk: Math.round(risk * 10) / 10, pat, sales, qd: q ? q.d : null,
+      turn: Math.round(turnover * 10) / 10, dist: Math.round((trigger - close) / trigger * 1000) / 10, near: weak.length ? weak.join(", ") : null,
+      tags: [`Match ${score}%`, age === 0 ? "EP today" : `EP ${age}d ago \u00B7 holding`, `+${gain.toFixed(1)}% day`, gap >= 0.5 ? `Gap +${gap.toFixed(1)}%` : "No gap",
+        `Vol ${vr.toFixed(1)}\u00D7${biggest ? " \u00B7 biggest in 6m" : ""}`, before <= cfg.neglect ? `Neglected (${before >= 0 ? "+" : ""}${Math.round(before)}% in 3m)` : `Up ${Math.round(before)}% in 3m before`,
+        ...(pat != null ? [`Profit ${pat >= 0 ? "+" : ""}${Math.round(pat)}% YoY`] : []), ...(sales != null ? [`Sales ${sales >= 0 ? "+" : ""}${Math.round(sales)}% YoY`] : []),
+        ...(weak.length ? [`Weak: ${weak.join(", ")}`] : [])],
+    };
+  }
+  return fail(why);
+}
+
 /* ───────── Bottom finder (Groww price-action video): the 4th base of a downtrend, and the selling climax ─────────
  * A falling stock moves in steps: a new low → a sideways base → a new low → a base… Each base that breaks down is
  * one more step. By the 4th base the sellers are usually exhausted: buy the break above that base's high, stop at
@@ -3529,7 +3609,20 @@ async function showVcpAt(sym, n, force) {
     box.appendChild(d);
   };
   let mark;
-  if (r.mode === "bottom") {
+  if (r.mode === "ep") {
+    add("Setup", "Episodic pivot (Pradeep Bonde / Stockbee)", "up");
+    add("Match", `${r.score}%${r.near ? ` \u00B7 weak: ${r.near}` : " \u00B7 all his rules met"}`, r.score >= 85 ? "up" : r.score < 70 ? "down" : "");
+    add("EP day", `${fmtD(r.epDate)} \u00B7 +${r.gain}% ${r.gap >= 0.5 ? `(gap +${r.gap}%)` : "(no gap)"} \u00B7 closed in the top ${100 - r.pos}% of the day`, "up");
+    add("Volume", `${r.vr}\u00D7 the 50-day average${r.biggest ? " \u00B7 biggest in 6 months" : ""}`, r.vr >= 3 ? "up" : "");
+    add("Before the EP", `${r.before >= 0 ? "+" : ""}${r.before}% in 3 months, ${r.before6 >= 0 ? "+" : ""}${r.before6}% in 6 months${r.before <= 20 ? " \u2014 neglected (good)" : ""}`);
+    if (r.pat != null || r.sales != null) add("Catalyst (latest quarter)", `${r.qd ? fmtD(r.qd) + " \u00B7 " : ""}profit ${r.pat != null ? (r.pat >= 0 ? "+" : "") + Math.round(r.pat) + "%" : "\u2013"} \u00B7 sales ${r.sales != null ? (r.sales >= 0 ? "+" : "") + Math.round(r.sales) + "%" : "\u2013"} YoY`, (r.pat >= 25 || r.sales >= 20) ? "up" : "");
+    add("Buy above", `\u20B9${r.trigger.toFixed(2)} (${r.age === 0 ? "tomorrow, above the EP-day high" : "the high since the EP"})`, "up");
+    add("Stop", `\u20B9${r.sl.toFixed(2)} \u00B7 EP-day low`);
+    add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 12 ? "down" : "");
+    add("Plan", "Hold while it stays above the EP-day low; trail with the 10 / 20-day once it moves. Take part profits into big spikes.");
+    $("cwNote").textContent = "Pradeep Bonde\u2019s episodic pivot: a big surprise (results, orders, news) makes a neglected stock jump 8%+ on the biggest volume in months. The market re-rates it, and the move often lasts weeks. Check the news behind the gap \u2014 the catalyst matters most.";
+    mark = { triDates: [r.epDate], triMain: r.epDate, lines: [{ price: r.trigger, label: "Buy above", color: "rgb(18,140,51)" }, { price: r.sl, label: "Stop (EP low)", color: "rgb(217,26,26)" }] };
+  } else if (r.mode === "bottom") {
     const cl = r.setup === "climax";
     add("Setup", cl ? "Selling climax (the sharpest fall)" : `The ${r.baseNo}${r.baseNo === 2 ? "nd" : r.baseNo === 3 ? "rd" : "th"} base of the fall`, "up");
     add("Stage", { ready: "Ready \u00B7 pressed at the base high (before the break)", forming: "Base still forming \u2014 watch", breakout: "Broke out of the base today", weakbo: "Broke out today, light volume", climax: "Climax \u2014 wait for a close above the previous day\u2019s high", climaxrev: "Reversal today: closed above the previous day\u2019s high", climaxheld: "Climax low is holding" }[r.status], r.status === "climax" || r.status === "forming" ? "" : "up");
@@ -4389,7 +4482,7 @@ async function runVcp(resume) {
   const mode = resume ? resume.mode : $("vMode").value;
   if (mode === "learned" && !learned) { toast("Tap \u201CLearn from these trades\u201D first"); return; }
   if (mode === "draw" && DRAW.length < 3) { toast("Draw a pattern (or pick a preset) first"); return; }
-  const cfg = resume ? resume.cfg : mode === "bottom" ? bottomSettings() : mode === "kell" ? kellSettings() : mode === "qulla" ? qullaSettings() : mode === "smc" ? smcSettings() : mode === "draw" ? drawSettings() : mode === "tight" ? tightSettings() : mode === "undercut" ? ucSettings() : mode === "start" ? startSettings() : mode === "canslim" ? canslimSettings() : mode === "base" ? baseSettings() : mode === "flag" ? flagSettings() : mode === "manas" ? manasSettings() : mode === "india" ? indiaSettings() : mode === "rvol" ? rvolSettings() : mode === "learned"
+  const cfg = resume ? resume.cfg : mode === "ep" ? epSettings() : mode === "bottom" ? bottomSettings() : mode === "kell" ? kellSettings() : mode === "qulla" ? qullaSettings() : mode === "smc" ? smcSettings() : mode === "draw" ? drawSettings() : mode === "tight" ? tightSettings() : mode === "undercut" ? ucSettings() : mode === "start" ? startSettings() : mode === "canslim" ? canslimSettings() : mode === "base" ? baseSettings() : mode === "flag" ? flagSettings() : mode === "manas" ? manasSettings() : mode === "india" ? indiaSettings() : mode === "rvol" ? rvolSettings() : mode === "learned"
     ? { minSim: clampInt($("lSim").value, 50, 100, 85), widen: clampInt($("lWiden").value, 0, 100, 0), minPrice: 20 }
     : vcpSettings();
   vcpBusy = true; vcpStop = false;
@@ -4421,6 +4514,7 @@ async function runVcp(resume) {
   const label = $("vMode").selectedOptions[0] ? $("vMode").selectedOptions[0].textContent.split(" (")[0].split(" \u2014")[0] : mode;
   const saveCk = () => { try { localStorage.setItem(SCAN_CKPT, JSON.stringify({ mode, label, cfg, universe: u.name, symbols: u.symbols, doneSyms: [...doneSet], found, tally, allRs, noData, at: Date.now() })); } catch {} };
   let mkt = null;
+  if (mode === "ep") await loadFundamentals(true);      // earnings jump = the catalyst
   if (mode === "canslim") {
     await loadFundamentals(true);                    // updated daily by the GitHub Action
     if (!FUND && cfg.needFund) {
@@ -4447,8 +4541,8 @@ async function runVcp(resume) {
       if (!c.length) noData++;
       if ((mode === "vcp" || mode === "base" || mode === "canslim") && c.length) allRs.push(rsScoreOf(c.map(x => x.close)));
       if (mode === "canslim") cfg._sym = sym;
-      let r = c.length ? (mode === "bottom" ? (cfg._sym = sym, analyseBottom(c, cfg)) : mode === "kell" ? (cfg._sym = sym, analyseKell(c, cfg, nifty)) : mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
-      if ((mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell" || mode === "bottom") && r) {
+      let r = c.length ? (mode === "ep" ? (cfg._sym = sym, cfg._fund = FUND && FUND.data ? FUND.data[sym] : null, analyseEp(c, cfg)) : mode === "bottom" ? (cfg._sym = sym, analyseBottom(c, cfg)) : mode === "kell" ? (cfg._sym = sym, analyseKell(c, cfg, nifty)) : mode === "qulla" ? analyseQulla(c, cfg) : mode === "smc" ? analyseSmc(c, cfg) : mode === "draw" ? analyseDraw(c, cfg) : mode === "tight" ? analyseTight(c, cfg) : mode === "undercut" ? analyseUndercut(c, cfg) : mode === "start" ? analyseStart(c, cfg) : mode === "canslim" ? analyseCanslim(c, cfg, nifty) : mode === "base" ? analyseBase(c, cfg, nifty) : mode === "flag" ? analyseFlag(c, cfg) : mode === "manas" ? analyseManas(c, nifty, cfg) : mode === "india" ? analyseIndia(c, nifty, cfg) : mode === "rvol" ? analyseRvol(c, cfg) : mode === "learned" ? analyseLearned(c, nifty, cfg) : analyseVcp(c, cfg, nifty)) : null;
+      if ((mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell" || mode === "bottom" || mode === "ep") && r) {
         (r.fails.length ? r.fails : ["ok"]).forEach(f => (tally[f] = (tally[f] || 0) + 1));
         if (!r.mode || r.fails.length > (cfg.nearMiss ? 1 : 0)) r = null;   // keep matches (+ near misses)
       }
@@ -4468,8 +4562,8 @@ async function runVcp(resume) {
   try { wakeLock?.release(); } catch {}
   vcpBusy = false;
   $("vProgText").textContent = `${vcpStop ? "Stopped" : "Done"}: ${done} scanned, ${finalList.length} found${noData ? ` (${noData} without data)` : ""}${(mode === "india" || mode === "vcp") && !nifty ? ". Nifty data unavailable" : ""}${(mode === "vcp" || mode === "base" || mode === "canslim") && allRs.filter(x => x !== null).length < 60 ? ". Fewer than 60 stocks, so RS is measured against Nifty instead of an RS rank" : ""}.`;
-  if (mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell" || mode === "bottom") {
-    const RULES = mode === "bottom" ? BOTTOM_RULES : mode === "kell" ? KELL_RULES : mode === "qulla" ? QULLA_RULES : mode === "flag" ? FLAG_RULES : mode === "undercut" ? UC_RULES : mode === "tight" ? TIGHT_RULES : mode === "smc" ? SMC_RULES : VCP_RULES;
+  if (mode === "vcp" || mode === "flag" || mode === "undercut" || mode === "tight" || mode === "smc" || mode === "qulla" || mode === "kell" || mode === "bottom" || mode === "ep") {
+    const RULES = mode === "ep" ? EP_RULES : mode === "bottom" ? BOTTOM_RULES : mode === "kell" ? KELL_RULES : mode === "qulla" ? QULLA_RULES : mode === "flag" ? FLAG_RULES : mode === "undercut" ? UC_RULES : mode === "tight" ? TIGHT_RULES : mode === "smc" ? SMC_RULES : VCP_RULES;
     const items = Object.entries(tally).filter(([k]) => k !== "ok").sort((a, b) => b[1] - a[1]);
     $("vWhy").hidden = !items.length;
     $("vWhyList").innerHTML = "";
@@ -4489,8 +4583,11 @@ const UC_ORDER = { reclaim: 0, watch: 1, inrange: 2, breakout: 3, base: 4 };
 const SMC_ORDER = { inzone: 0, waiting: 1, intrade: 2 };
 const QULLA_ORDER = { ep: 0, breakout: 1, ready: 2, ephold: 3, weakbo: 4 };
 const KELL_ORDER = { ready: 0, breakout: 1, forming: 2, weakbo: 3 };
+const EP_ORDER = { ep: 0, holdhigh: 1, hold: 2 };
 const BOTTOM_ORDER = { breakout: 0, climaxrev: 1, ready: 2, climaxheld: 3, climax: 4, weakbo: 5, forming: 6 };
-const sortVcp = arr => [...arr].sort((a, b) => a.mode === "bottom"
+const sortVcp = arr => [...arr].sort((a, b) => a.mode === "ep"
+  ? (EP_ORDER[a.status] - EP_ORDER[b.status]) || (b.score - a.score)
+  : a.mode === "bottom"
   ? (BOTTOM_ORDER[a.status] - BOTTOM_ORDER[b.status]) || (a.risk - b.risk)
   : a.mode === "kell"
   ? (KELL_ORDER[a.status] - KELL_ORDER[b.status]) || (b.score - a.score) || (a.baseNo - b.baseNo)
@@ -4519,7 +4616,7 @@ const sortVcp = arr => [...arr].sort((a, b) => a.mode === "bottom"
 
 function vcpSource() {
   const order = vcp.results.map(r => r.symbol);
-  return { kind: "vcp", name: vcp.mode === "bottom" ? "Bottom finder" : vcp.mode === "kell" ? "First base after the turn" : vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
+  return { kind: "vcp", name: vcp.mode === "ep" ? "Episodic pivots" : vcp.mode === "bottom" ? "Bottom finder" : vcp.mode === "kell" ? "First base after the turn" : vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
 }
 
 function renderVcp() {
@@ -4591,6 +4688,18 @@ function scanRowEl(r) {
     row.querySelector(".ilev").textContent = `${r.day1 ? "Expanding now" : `Buy above \u20B9${r.trigger.toFixed(2)}`} \u00B7 stop ${r.stopType} \u20B9${r.sl.toFixed(2)} \u00B7 risk ${r.risk.toFixed(1)}%`;
     row.querySelector(".vdist").textContent = r.day1 ? "Day 1" : `${r.dist.toFixed(1)}% to pivot`;
     if (r.day1) row.querySelector(".vdist").classList.add("up");
+    return row;
+  }
+  if (r.mode === "ep") {
+    row.classList.add("irow");
+    row.innerHTML = `<b></b><span class="itags"></span><span class="ilev"></span><span class="vdist"></span>`;
+    row.querySelector("b").textContent = r.symbol;
+    const tg = row.querySelector(".itags");
+    r.tags.forEach((t, i) => { const sp = document.createElement("span"); sp.className = "tag" + (i === 0 ? (r.score >= 85 ? " ib" : r.score >= 70 ? " pd" : "") : i === 1 && r.status === "ep" ? " ib" : t.startsWith("Weak") ? " miss" : /^Profit \+|^Sales \+|biggest|Neglected/.test(t) ? " pd" : ""); sp.textContent = t; tg.appendChild(sp); });
+    row.querySelector(".ilev").textContent = `Buy above \u20B9${r.trigger.toFixed(2)} \u00B7 stop \u20B9${r.sl.toFixed(2)} (EP-day low) \u00B7 risk ${r.risk.toFixed(1)}%`;
+    const dd = row.querySelector(".vdist");
+    dd.textContent = r.status === "ep" ? "Today" : `Day ${r.age + 1}`;
+    if (r.status === "ep") dd.classList.add("up");
     return row;
   }
   if (r.mode === "bottom") {
@@ -4777,7 +4886,13 @@ if ($("vResume")) {
 function vcpModeUI() {
   const m = $("vMode").value, india = m === "india";
   $("setIndia").hidden = m !== "india"; $("setVcp").hidden = m !== "vcp"; $("setRvol").hidden = m !== "rvol";
-  $("learnBox").hidden = m !== "learned"; $("setLearned").hidden = m !== "learned"; $("setManas").hidden = m !== "manas"; $("setFlag").hidden = m !== "flag"; $("setBase").hidden = m !== "base"; $("setCanslim").hidden = m !== "canslim"; $("setStart").hidden = m !== "start"; $("setUc").hidden = m !== "undercut"; $("setTight").hidden = m !== "tight"; $("drawBox").hidden = m !== "draw"; $("setSmc").hidden = m !== "smc"; $("setQulla").hidden = m !== "qulla"; $("setKell").hidden = m !== "kell"; $("setBottom").hidden = m !== "bottom";
+  $("learnBox").hidden = m !== "learned"; $("setLearned").hidden = m !== "learned"; $("setManas").hidden = m !== "manas"; $("setFlag").hidden = m !== "flag"; $("setBase").hidden = m !== "base"; $("setCanslim").hidden = m !== "canslim"; $("setStart").hidden = m !== "start"; $("setUc").hidden = m !== "undercut"; $("setTight").hidden = m !== "tight"; $("drawBox").hidden = m !== "draw"; $("setSmc").hidden = m !== "smc"; $("setQulla").hidden = m !== "qulla"; $("setKell").hidden = m !== "kell"; $("setBottom").hidden = m !== "bottom"; $("setEp").hidden = m !== "ep";
+  if (m === "ep") {
+    $("vDesc").textContent = "Episodic pivot (Pradeep Bonde / Stockbee). A big surprise \u2014 results, an order, news \u2014 makes a NEGLECTED stock (flat or down for months) jump 8%+ in a day, usually on a gap, on the biggest volume in months, closing near the high. Buy the next day above the EP-day high, or on days 2\u20135 while it holds the EP-day low; stop = EP-day low. Strongest with a big earnings jump (shown from the quarterly results). Run after 3:30 pm.";
+    try { localStorage.setItem("gc:vcpmode", m); } catch {}
+    if (typeof eveUI === "function") eveUI();
+    return;
+  }
   if (m === "bottom") {
     $("vDesc").textContent = "Bottom finder (price-action rule from Groww\u2019s video). 1) THE 4TH BASE: a falling stock moves in steps \u2014 new low, sideways base, new low. Counting the bases that broke down, the 4th base is where sellers are usually exhausted: buy the break above that base\u2019s high, stop at the lowest point. 2) SELLING CLIMAX: the sharpest fall \u2014 5+ red candles in a row into a 52-week low on the highest volume \u2014 is capitulation: buy when price closes above the previous day\u2019s high, stop under the climax low. Works the same on commodities.";
     try { localStorage.setItem("gc:vcpmode", m); } catch {}
@@ -4923,7 +5038,7 @@ function showEvening() {
   $("vProg").hidden = false;
   $("vBar").style.width = "100%";
   $("vProgText").textContent = `Tonight\u2019s results: ${EVE.scanned} scanned on GitHub, ${e.results.length} found (default settings).`;
-  const RULES = { bottom: typeof BOTTOM_RULES !== "undefined" ? BOTTOM_RULES : {}, kell: typeof KELL_RULES !== "undefined" ? KELL_RULES : {}, qulla: typeof QULLA_RULES !== "undefined" ? QULLA_RULES : {}, smc: typeof SMC_RULES !== "undefined" ? SMC_RULES : {}, flag: typeof FLAG_RULES !== "undefined" ? FLAG_RULES : {}, undercut: typeof UC_RULES !== "undefined" ? UC_RULES : {}, tight: typeof TIGHT_RULES !== "undefined" ? TIGHT_RULES : {}, vcp: typeof VCP_RULES !== "undefined" ? VCP_RULES : {} }[mode];
+  const RULES = { ep: typeof EP_RULES !== "undefined" ? EP_RULES : {}, bottom: typeof BOTTOM_RULES !== "undefined" ? BOTTOM_RULES : {}, kell: typeof KELL_RULES !== "undefined" ? KELL_RULES : {}, qulla: typeof QULLA_RULES !== "undefined" ? QULLA_RULES : {}, smc: typeof SMC_RULES !== "undefined" ? SMC_RULES : {}, flag: typeof FLAG_RULES !== "undefined" ? FLAG_RULES : {}, undercut: typeof UC_RULES !== "undefined" ? UC_RULES : {}, tight: typeof TIGHT_RULES !== "undefined" ? TIGHT_RULES : {}, vcp: typeof VCP_RULES !== "undefined" ? VCP_RULES : {} }[mode];
   const items = e.tally ? Object.entries(e.tally).filter(([x]) => x !== "ok").sort((a, b) => b[1] - a[1]) : [];
   $("vWhy").hidden = !items.length;
   $("vWhyList").innerHTML = "";
@@ -4963,7 +5078,9 @@ $("vPdf").onclick = () => {
   generate(syms, { notes });
 };
 function scanItem(r) {
-        const note = r.mode === "bottom"
+        const note = r.mode === "ep"
+          ? `Episodic pivot ${fmtD(r.epDate)} (+${r.gain}%, vol ${r.vr}\u00D7) \u00B7 match ${r.score}%: buy above \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)} (${r.risk}%)`
+          : r.mode === "bottom"
           ? `Bottom finder \u00B7 ${r.setup === "climax" ? `selling climax (${r.runLen} red days, \u2212${r.runDrop}%)` : `base ${r.baseNo} of the fall`}: buy above \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)} (${r.risk}%)`
           : r.mode === "kell"
           ? `First base after the turn (${r.baseNo === 1 ? "1st" : "2nd"} base, ${r.days}d, ${r.depth}% deep) \u00B7 match ${r.score}%: buy above \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)} (${r.risk}%)`
@@ -4996,7 +5113,7 @@ function scanItem(r) {
           : r.mode === "india"
           ? `Entry \u20B9${r.entry.toFixed(2)} SL \u20B9${r.sl.toFixed(2)} (${r.tags.join(", ")})`
           : `VCP pivot \u20B9${r.pivot.toFixed(2)} (${r.depths.map(d => d.toFixed(0)).join("\u2192")}%)`;
-        const plan = r.mode === "bottom" ? { entry: r.trigger, sl: r.sl } : r.mode === "kell" ? { entry: r.trigger, sl: r.sl } : r.mode === "qulla" ? { entry: r.trigger, sl: r.sl } : r.mode === "smc" ? { entry: r.entry, sl: r.sl } : r.mode === "tight" ? { entry: r.trigger, sl: r.sl } : r.mode === "undercut" ? { entry: r.entry, sl: r.sl } : r.mode === "start" ? { entry: r.trigger, sl: r.sl } : r.mode === "canslim" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "base" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "manas" || r.mode === "learned" || r.mode === "flag" ? { entry: r.trigger, sl: r.sl } : r.mode === "india" ? { entry: r.entry, sl: r.sl } : r.mode === "vcp2" ? { entry: r.pivot, sl: r.sl } : r.mode === "rvol" ? { entry: r.close, sl: r.sl } : {};
+        const plan = r.mode === "ep" ? { entry: r.trigger, sl: r.sl } : r.mode === "bottom" ? { entry: r.trigger, sl: r.sl } : r.mode === "kell" ? { entry: r.trigger, sl: r.sl } : r.mode === "qulla" ? { entry: r.trigger, sl: r.sl } : r.mode === "smc" ? { entry: r.entry, sl: r.sl } : r.mode === "tight" ? { entry: r.trigger, sl: r.sl } : r.mode === "undercut" ? { entry: r.entry, sl: r.sl } : r.mode === "start" ? { entry: r.trigger, sl: r.sl } : r.mode === "canslim" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "base" ? { entry: Math.max(r.pivot, r.close > r.pivot ? r.close : r.pivot), sl: r.stop } : r.mode === "manas" || r.mode === "learned" || r.mode === "flag" ? { entry: r.trigger, sl: r.sl } : r.mode === "india" ? { entry: r.entry, sl: r.sl } : r.mode === "vcp2" ? { entry: r.pivot, sl: r.sl } : r.mode === "rvol" ? { entry: r.close, sl: r.sl } : {};
         return { symbol: r.symbol, addedOn: ymd(new Date()), price: r.close, priceDate: r.date, note, source: "Scanner", ...plan };
 }
 $("vWatch").onclick = () => {
@@ -5014,7 +5131,7 @@ $("vWatch").onclick = () => {
   });
 };
 /* ── Scanner watchlists: one list per scanner style, items keep the full scan result ── */
-const SCAN_LIST_LABELS = { bottom: "Bottom finder", kell: "First base after the turn", qulla: "Qullamaggie setups", start: "Manas \u00B7 tomorrow\u2019s watchlist", startlive: "Manas \u00B7 entries (3 days)", tight: "Tight near highs", undercut: "Undercut & rally",
+const SCAN_LIST_LABELS = { ep: "Episodic pivots", bottom: "Bottom finder", kell: "First base after the turn", qulla: "Qullamaggie setups", start: "Manas \u00B7 tomorrow\u2019s watchlist", startlive: "Manas \u00B7 entries (3 days)", tight: "Tight near highs", undercut: "Undercut & rally",
   smc: "Smart Money (CHoCH + gap)", flag: "Daily flag", manas: "Manas setups", india: "India momentum", rvol: "RVOL breakout", vcp: "VCP", base: "Base patterns", canslim: "CAN SLIM", draw: "Draw a pattern", learned: "Learned" };
 function scanLabel(mode) {
   if (SCAN_LIST_LABELS[mode]) return SCAN_LIST_LABELS[mode];
