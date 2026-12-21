@@ -1,32 +1,25 @@
-name: Demo data (temporary)
+name: Demo narration (temporary)
 on: { push: { branches: [demo-data] } }
 jobs:
-  fetch:
+  tts:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install yfinance pandas
-      - name: Fetch
+      - run: pip install edge-tts
+      - name: Speak
         run: |
           python - <<'PY'
-          import json, yfinance as yf, os
-          syms="TATAPOWER TATASTEEL PGHL KALYANKJIL ICICIBANK CAPLIPOINT MODEFENCE PNB AEGISLOG ICIL AGARWALEYE BLSE PVRINOX BSE BBOX RELIANCE HDFCBANK TCS INFY ITC NATCOPHARM SASKEN".split()
-          os.makedirs("out", exist_ok=True)
-          for s in syms:
-              for iv in ("1d","1wk"):
-                  df=yf.download(s+".NS", period="5y", interval=iv, auto_adjust=False, progress=False)
-                  if df is None or df.empty: print("none",s,iv); continue
-                  if hasattr(df.columns,"levels"): df.columns=df.columns.get_level_values(0)
-                  c=[]
-                  for t,r in df.iterrows():
-                      if any(v!=v for v in (r.Open,r.High,r.Low,r.Close)): continue
-                      c.append({"time":int(t.timestamp())+9*3600,"open":round(float(r.Open),2),"high":round(float(r.High),2),"low":round(float(r.Low),2),"close":round(float(r.Close),2),"volume":int(r.Volume or 0)})
-                  json.dump({"symbol":s,"candles":c},open(f"out/{s}_{iv}.json","w"))
-                  print(s,iv,len(c))
+          import json, asyncio, edge_tts, os
+          N=json.load(open("tts/narration.json")); os.makedirs("tts/out", exist_ok=True)
+          async def go():
+              for k,t in N.items():
+                  t=t.replace("ganesh charts dot com","ganeshcharts.com").replace("R S ","RS ").replace("N S E","NSE").replace("V C P","VCP").replace("P D F","PDF").replace("P M","PM")
+                  await edge_tts.Communicate(t, "en-IN-PrabhatNeural", rate="-5%").save(f"tts/out/{k}.mp3"); print(k)
+          asyncio.run(go())
           PY
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add out && git commit -m "demo data [skip ci]" && git push
+          git add tts/out && git commit -m "narration [skip ci]" && git push
