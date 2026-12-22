@@ -225,15 +225,19 @@ function renderRsUp() {
   const by = new Map(); for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
   const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   $("rsuNote").textContent = `${fmtD(S.d)} · ${arr.length} stocks in ${groups.length} industries whose relative strength vs the Nifty 500 improved this week compared with last week, with the RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first.`;
-  groups.forEach(([name, list]) => {
+  groups.slice(0, rsuShown).forEach(([name, list]) => {
     list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
     const g = el("div", "rsug"), h = el("h4"); h.append(name, " ", el("span", null, `${list.length}`)); const c = el("div", "chips");
     const L = list.map(x => x[0]); list.forEach(([s, e]) => c.append(chip(s, `RS ${e.rs} (+${e.rs - e.rsw})`, L)));
     g.append(h, c); box.append(g);
   });
   if (!arr.length) box.append(el("div", "empty", "No stocks pass — try a smaller rise."));
+  $("rsuMore").hidden = groups.length <= rsuShown;
+  $("rsuMore").textContent = `Show more industries (${groups.length - rsuShown} more)`;
 }
-for (const id of ["rsuUp", "rsuMin"]) $(id).addEventListener("change", renderRsUp);
+let rsuShown = 12;
+$("rsuMore").onclick = () => { rsuShown += 15; renderRsUp(); };
+for (const id of ["rsuUp", "rsuMin"]) $(id).addEventListener("change", () => { rsuShown = 12; renderRsUp(); });
 
 function renderMom() {
   if (!S) return;
