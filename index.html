@@ -158,6 +158,27 @@
   .introvid { background: #0b0b0b; padding: 18px 0 20px; }
   .introvid video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.45); border: 1px solid rgba(201,162,83,0.35); }
   .introvid p { margin: 10px 2px 0; color: rgba(255,255,255,0.6); font-size: 13px; }
+  nav.tabs { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .tabsin { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 6px; padding-bottom: 6px; }
+  .tabs a { display: flex; align-items: center; gap: 10px; color: var(--sec); text-decoration: none; padding: 8px 10px; border-radius: 10px; min-width: 0; position: relative; }
+  .tabs a:hover { background: var(--tint); color: var(--ink); }
+  .tabs a i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; font-weight: 700; font-size: 13px; border: 1.5px solid var(--line); color: var(--sec); }
+  .tabs a span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .tabs a b { font-size: 14.5px; color: inherit; }
+  .tabs a small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabs a[aria-selected="true"] { color: var(--ink); background: var(--tint); }
+  .tabs a[aria-selected="true"] i { background: linear-gradient(180deg, var(--goldLt), var(--gold)); border-color: var(--gold); color: #141210; }
+  .tabs a[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -7px; height: 3px; border-radius: 3px; background: var(--gold); }
+  @media (max-width: 640px) { .tabsin { gap: 2px; padding-left: 6px; padding-right: 6px; } .tabs a { flex-direction: column; gap: 4px; padding: 6px 2px; text-align: center; } .tabs a span { align-items: center; max-width: 100%; } .tabs a b { font-size: 13px; } .tabs a small { font-size: 10.5px; max-width: 100%; } }
+  .pane { scroll-margin-top: 80px; } .pane[hidden] { display: none; }
+  .panehead { padding: 8px 4px 0; }
+  .pstep { font-size: 12px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--accent); }
+  .pq { font-size: clamp(22px, 3vw, 30px); margin: 4px 0 6px; }
+  .pverdict { margin: 0; font-size: 15.5px; color: var(--ink); max-width: 900px; }
+  .pverdict b { color: var(--accent); }
+  .nextstep { justify-self: end; display: inline-flex; gap: 8px; align-items: center; text-decoration: none; font-weight: 600; font-size: 15px; padding: 11px 18px; border-radius: 10px; color: #141210; background: linear-gradient(180deg, var(--goldLt), var(--gold)); }
+  details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; padding: 4px 0; }
+  details.fold[open] > summary { margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -167,7 +188,7 @@
     <span class="bword"><span>Ganesh<b>Charts</b></span><small>Market Research &amp; Analytics</small></span>
   </a>
   <nav class="mainnav" aria-label="Sections">
-    <a href="#pulse">Market</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Scans</a><a href="#about">About</a>
+    <a href="#market">Market</a><a href="#sectors">Sectors</a><a href="#stocks">Stocks</a><a href="#setups">Setups</a><a href="#about">About</a>
   </nav>
   <div class="topact">
     <button type="button" id="themeBtn" class="ghost" aria-label="Switch light / dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
@@ -187,7 +208,7 @@
     <p class="eyebrow"><span class="dot"></span> NSE · end of day · <span id="upd">loading…</span></p>
     <h1>Read the whole Indian market in one page.</h1>
     <p class="lede">Breadth, fresh highs and lows, industry leadership, turnarounds, relative strength and tonight's breakout scans — computed across every NSE stock after the close, every weekday.</p>
-    <div class="ctas"><a class="btn primary" href="#pulse">Today's market read</a><a class="btn" href="#scans">Tonight's scans</a></div>
+    <div class="ctas"><a class="btn primary" href="#market">Start the 4-step read</a><a class="btn" href="#setups">Tonight's setups</a></div>
     <ul class="facts">
       <li><b id="fStocks">–</b><span>stocks tracked</span></li>
       <li><b id="fInd">–</b><span>industries</span></li>
@@ -205,23 +226,20 @@
   </aside>
 </div></section>
 
-<nav class="jump"><div class="wrap">
-  <a href="#pulse">Pulse</a><a href="#table">Breadth table</a><a href="#hl">Highs vs lows</a><a href="#heat60">60 sessions</a>
-  <a href="#ind">Industries</a><a href="#turn">Turnarounds</a><a href="#rsu">RS improving</a><a href="#mom">Momentum</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="#about">About</a>
+<nav class="tabs" aria-label="Market read, step by step"><div class="wrap tabsin" role="tablist">
+  <a role="tab" href="#market" data-tab="market"><i>1</i><span><b>Market</b><small id="b_market">How is it?</small></span></a>
+  <a role="tab" href="#sectors" data-tab="sectors"><i>2</i><span><b>Sectors</b><small id="b_sectors">Where is money going?</small></span></a>
+  <a role="tab" href="#stocks" data-tab="stocks"><i>3</i><span><b>Stocks</b><small id="b_stocks">Who is leading?</small></span></a>
+  <a role="tab" href="#setups" data-tab="setups"><i>4</i><span><b>Setups</b><small id="b_setups">What to watch?</small></span></a>
 </div></nav>
 <main><div class="wrap grid">
+<div class="pane grid" id="market" role="tabpanel">
+  <div class="panehead"><span class="pstep">Step 1 of 4</span><h2 class="pq">How is the market today?</h2><p class="pverdict" id="v_market">…</p></div>
 
   <section class="card" id="pulse">
     <h2>Market pulse</h2>
     <p class="small" id="pulseNote"></p>
     <div class="tiles" id="tiles"></div>
-  </section>
-
-  <section class="card" id="table">
-    <h2>Breadth table</h2>
-    <p class="small">Newest first. Stocks up / down 4.5%+ in a day, up / down 20%+ in 5 days, share above the 20 / 50 / 200-day average, fresh 1-month and 52-week highs / lows, monthly thrust.</p>
-    <div class="twrap"><table class="bt" id="bt"></table></div>
-    <button type="button" class="more" id="btMore">Show more days</button>
   </section>
 
   <div class="grid two">
@@ -248,6 +266,20 @@
     </section>
   </div>
 
+  <section class="card" id="table">
+    <h2>Breadth table</h2>
+    <p class="small">Newest first. Stocks up / down 4.5%+ in a day, up / down 20%+ in 5 days, share above the 20 / 50 / 200-day average, fresh 1-month and 52-week highs / lows, monthly thrust.</p>
+    <details class="fold"><summary>Show the day-by-day breadth table</summary>
+      <div class="twrap"><table class="bt" id="bt"></table></div>
+      <button type="button" class="more" id="btMore">Show more days</button>
+    </details>
+  </section>
+  <a class="nextstep" href="#sectors">Next: which sectors are leading <span aria-hidden="true">→</span></a>
+</div>
+
+<div class="pane grid" id="sectors" role="tabpanel" hidden>
+  <div class="panehead"><span class="pstep">Step 2 of 4</span><h2 class="pq">Where is the money going?</h2><p class="pverdict" id="v_sectors">…</p></div>
+
   <div class="grid two">
     <section class="card" id="ind">
       <h2>Where fresh highs cluster</h2>
@@ -266,19 +298,24 @@
       <div id="turnList"></div>
     </section>
   </div>
+  <a class="nextstep" href="#stocks">Next: the strongest stocks <span aria-hidden="true">→</span></a>
+</div>
 
-  <section class="card" id="rsu">
-    <h2>RS improving this week</h2>
-    <div class="ctl">
-      <label>RS rating up at least <select id="rsuUp"><option>0</option><option>3</option><option selected>5</option><option>10</option><option>15</option></select> points</label>
-      <label>now at least <input type="number" id="rsuMin" value="50" min="1" max="99"></label>
-    </div>
-    <p class="small" id="rsuNote"></p>
-    <div class="rsugrid" id="rsuList"></div>
-    <button type="button" class="more" id="rsuMore" hidden>Show more</button>
-  </section>
+<div class="pane grid" id="stocks" role="tabpanel" hidden>
+  <div class="panehead"><span class="pstep">Step 3 of 4</span><h2 class="pq">Which stocks are leading?</h2><p class="pverdict" id="v_stocks">…</p></div>
 
   <div class="grid two">
+    <section class="card" id="rs">
+      <h2>RS rating (1–99)</h2>
+      <div class="ctl">
+        <label>Rating at least <input type="number" id="rsMin" value="90" min="1" max="99"></label>
+        <select id="rsInd"></select>
+      </div>
+      <p class="small" id="rsNote"></p>
+      <div class="chips" id="rsChips"></div>
+      <button type="button" class="more" id="rsMore">Show more</button>
+    </section>
+
     <section class="card" id="mom">
       <h2>Broad momentum</h2>
       <div class="ctl">
@@ -291,24 +328,31 @@
       <h3>Industries by share passing</h3>
       <div id="momIndList"></div>
     </section>
-
-    <section class="card" id="rs">
-      <h2>RS rating (1–99)</h2>
-      <div class="ctl">
-        <label>Rating at least <input type="number" id="rsMin" value="90" min="1" max="99"></label>
-        <select id="rsInd"></select>
-      </div>
-      <p class="small" id="rsNote"></p>
-      <div class="chips" id="rsChips"></div>
-      <button type="button" class="more" id="rsMore">Show more</button>
-    </section>
   </div>
+
+  <section class="card" id="rsu">
+    <h2>RS improving this week</h2>
+    <div class="ctl">
+      <label>RS rating up at least <select id="rsuUp"><option>0</option><option>3</option><option selected>5</option><option>10</option><option>15</option></select> points</label>
+      <label>now at least <input type="number" id="rsuMin" value="50" min="1" max="99"></label>
+    </div>
+    <p class="small" id="rsuNote"></p>
+    <div class="rsugrid" id="rsuList"></div>
+    <button type="button" class="more" id="rsuMore" hidden>Show more</button>
+  </section>
+  <a class="nextstep" href="#setups">Next: tonight's setups <span aria-hidden="true">→</span></a>
+</div>
+
+<div class="pane grid" id="setups" role="tabpanel" hidden>
+  <div class="panehead"><span class="pstep">Step 4 of 4</span><h2 class="pq">What is set up for tomorrow?</h2><p class="pverdict" id="v_setups">…</p></div>
 
   <section class="card" id="scans">
     <h2>Tonight's scans</h2>
     <p class="small" id="scanNote"></p>
     <div class="scans" id="scanGrid"></div>
   </section>
+  <a class="nextstep" href="#market"><span aria-hidden="true">↺</span> Start again at step 1</a>
+</div>
 
   <section class="card about" id="about">
     <div class="aboutin">
@@ -334,11 +378,11 @@
   </div>
   <div class="fcol">
     <h4>Explore</h4>
-    <a href="#pulse">Market pulse</a><a href="#hl">Highs vs lows</a><a href="#ind">Industries</a><a href="#rs">RS rating</a><a href="#scans">Tonight's scans</a><a href="#about">About me</a><a href="app.html">Member app</a>
+    <a href="#market">1 · Market</a><a href="#sectors">2 · Sectors</a><a href="#stocks">3 · Stocks</a><a href="#setups">4 · Setups</a><a href="#about">About me</a><a href="app.html">Member app</a>
   </div>
 </div>
 <div class="wrap fbase"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice. Stock links open TradingView (members: your own charts).</span></div>
 </footer>
-<script src="market.js?v=8"></script>
+<script src="market.js?v=9"></script>
 </body>
 </html>

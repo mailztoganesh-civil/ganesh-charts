@@ -59,7 +59,55 @@ function renderAll() {
   $("upd").textContent = B ? `data to ${fmtD(B.rows[0].d)}` : "data not available";
   if (!R.length) return;
   renderHero(R); renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
+  renderSteps(R);
 }
+
+/* ── the 4-step read: Market → Sectors → Stocks → Setups ── */
+const V = {};
+const TABS = ["market", "sectors", "stocks", "setups"];
+const TAB_OF = { pulse: "market", table: "market", hl: "market", heat60: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
+function setHtml(id, h) { const e = $(id); if (e) e.innerHTML = h; }
+const escH = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function renderSteps(R) {
+  const t = R[0], pct = (a, b) => Math.round(a / Math.max(1, a + b) * 100);
+  const p50 = pct(t.a50, t.b50), score = Math.round(0.5 * p50 + 0.5 * pct(t.h1m, t.l1m));
+  const word = score >= 60 ? "Strong" : score <= 40 ? "Weak" : "Mixed";
+  const advice = { Strong: "Conditions favour pressing quality breakouts.", Weak: "Protect capital: smaller size, fewer trades, only the very best setups.", Mixed: "Be selective: leaders with high RS in leading industries only." }[word];
+  setHtml("v_market", `<b>${word}</b> — breadth score ${score}/100. ${t.h1m.toLocaleString("en-IN")} stocks at a fresh 1-month high against ${t.l1m.toLocaleString("en-IN")} at a 1-month low, and ${p50}% are above the 50-day. ${advice}`);
+  setHtml("b_market", word);
+  const lead = (V.lead || []).slice(0, 3).map(x => escH(x.i)), turn = (V.turn || []).slice(0, 3).map(x => escH(x.i));
+  setHtml("v_sectors", `${lead.length ? `Leading now: <b>${lead.join(", ")}</b>. ` : ""}${turn.length ? `Turning around: <b>${turn.join(", ")}</b>` : "No industry is turning around yet"}${V.turn && V.turn.length > 3 ? ` and ${V.turn.length - 3} more` : ""}. Look for your stocks inside these groups.`);
+  setHtml("b_sectors", V.turn ? `${V.turn.length} turning` : "Where is money going?");
+  const all = S && S.s ? Object.values(S.s) : [], n90 = all.filter(e => e.rs >= 90).length;
+  setHtml("v_stocks", `<b>${n90.toLocaleString("en-IN")}</b> stocks have an RS rating of 90+, <b>${(V.rsu || 0).toLocaleString("en-IN")}</b> improved their RS this week and <b>${all.filter(e => e.r20 >= 20 && e.t >= 1).length.toLocaleString("en-IN")}</b> are up 20%+ in a month. Leaders come from these lists.`);
+  setHtml("b_stocks", `${n90} at RS 90+`);
+  if (SC && SC.modes) {
+    const n = k => (SC.modes[k] && SC.modes[k].results ? SC.modes[k].results.length : 0);
+    const tot = SCANS.reduce((a, [k]) => a + n(k), 0);
+    setHtml("v_setups", `All ${SC.scanned.toLocaleString("en-IN")} NSE stocks scanned with ${fmtD(SC.dataDate)} data: <b>${n("ep")}</b> episodic pivots, <b>${n("bottom")}</b> bottoms, <b>${n("kell")}</b> first bases after the turn, <b>${n("qulla")}</b> Qullamaggie setups, <b>${n("tight")}</b> tight near highs and more. In a ${word.toLowerCase()} market, take only the best.`);
+    setHtml("b_setups", "16 scanners");
+  }
+}
+let navTop = 0;
+function showTab(tab, section) {
+  if (!TABS.includes(tab)) return;
+  const nav = document.querySelector("nav.tabs");
+  if (!navTop || !$(tab).hidden) navTop = nav.getBoundingClientRect().top + scrollY;
+  for (const k of TABS) $(k).hidden = k !== tab;
+  document.querySelectorAll(".tabs a").forEach(a => a.setAttribute("aria-selected", a.dataset.tab === tab ? "true" : "false"));
+  if (tab === "market" && B) renderAll();              // charts need a visible canvas to size themselves
+  if (section) {
+    const t = $(section); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - nav.offsetHeight - 12, behavior: "smooth" });
+  } else if (scrollY > navTop) window.scrollTo({ top: navTop, behavior: "smooth" });   // start the new step at its top
+}
+function route(first) {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (TABS.includes(h)) showTab(h, first ? h : null);
+  else if (TAB_OF[h]) showTab(TAB_OF[h], h);
+  else if (first) showTab("market", null);
+}
+addEventListener("hashchange", () => route(false));
+route(true);
 
 function renderHero(R) {
   const t = R[0], pct = (a, b) => Math.round(a / Math.max(1, a + b) * 100);
@@ -199,7 +247,7 @@ function renderInd() {
   $("indNote").textContent = `${fmtD(S.d)} · industries with 3+ stocks, ranked by the share at a 3-month high (dark) and a 1-month high (pale). Tap one for all its stocks.`;
   const box = $("indList"); box.innerHTML = "";
   st.slice(0, indShown).forEach(x => barRow(box, x.i, `${x.n} stocks`, x.p3, x.p1, Math.round(x.p3) === Math.round(x.p1) ? `${Math.round(x.p1)}%` : `${Math.round(x.p3)}% · ${Math.round(x.p1)}%`, () => openIndustry($("indPanel"), x.i)));
-  $("indMore").hidden = st.length <= indShown;
+  $("indMore").hidden = st.length <= indShown; V.lead = st;
 }
 $("indMore").onclick = () => { indShown += 20; renderInd(); };
 $("indPick").onchange = () => { if ($("indPick").value) openIndustry($("indPanel"), $("indPick").value); };
@@ -211,6 +259,7 @@ function renderTurn() {
     .filter(x => (x.r126p < m.r126 || x.a50p <= 40) && x.gain >= g && x.rel > 0)
     .map(x => ({ ...x, score: x.gain + 2 * x.rel, stage: x.a50 >= 60 && x.a200 > x.a200p ? "Turn confirmed" : "Early turn" })).sort((a, b) => b.score - a.score);
   $("turnNote").textContent = `${st.length} industries that were weak (lagging over 6 months, or mostly below the 50-day) and are now turning: share above the 50-day up ${g}+ points in 20 sessions and beating the market (median ${sgn(m.r20)}% in 20 days). Grey = 20 sessions ago, teal = the gain.`;
+  V.turn = st;
   const box = $("turnList"); box.innerHTML = "";
   st.slice(0, 20).forEach(x => barRow(box, x.i, `${x.stage} · 20d ${sgn(x.r20)}% · 6M ${sgn(x.r126)}% · ${x.n} stocks`, x.gain, x.gain, `${x.a50p}% → ${x.a50}%`, () => openIndustry($("turnPanel"), x.i), x.a50p));
   if (!st.length) box.append(el("div", "empty", "No turnaround industries right now — try a smaller gain."));
@@ -223,6 +272,7 @@ function renderRsUp() {
   const up = +$("rsuUp").value, min = parseInt($("rsuMin").value) || 1;
   const arr = stocks(e => e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= up && e.rs >= min && e.t >= 1);
   const by = new Map(); for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
+  V.rsu = arr.length;
   const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   $("rsuNote").textContent = `${fmtD(S.d)} · ${arr.length} stocks in ${groups.length} industries whose relative strength vs the Nifty 500 improved this week compared with last week, with the RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first.`;
   groups.slice(0, rsuShown).forEach(([name, list]) => {
