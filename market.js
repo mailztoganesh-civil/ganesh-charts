@@ -4,7 +4,7 @@
  * No storage needed except the theme choice. */
 "use strict";
 const $ = id => document.getElementById(id);
-let B = null, S = null, SC = null;
+let B = null, S = null, SC = null, SU = null;
 let btShown = 20, hlWin = "1m", hlRange = 63, indShown = 15, rsShown = 60, archShown = 10;
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtD = d => { const [y, m, dd] = d.split("-"); return `${+dd} ${MON[+m - 1]} ${y}`; };      // 24 Dec 2026
@@ -92,7 +92,8 @@ $("themeBtn").onclick = () => {
 async function getJson(p) { try { const r = await fetch(`${p}?t=${Math.floor(Date.now() / 600000)}`); return r.ok ? await r.json() : null; } catch { return null; } }
 (async () => {
   let N;
-  [B, S, SC, N] = await Promise.all([getJson("/data/breadth.json"), getJson("/data/stocks.json"), getJson("/data/scans.json"), getJson("/names.json")]);
+  [B, S, SC, N, SU] = await Promise.all([getJson("/data/breadth.json"), getJson("/data/stocks.json"), getJson("/data/scans.json"), getJson("/names.json"), getJson("/data/setups.json")]);
+  if (SU && SC && SU.date !== SC.dataDate) SU = null;                      // stale shortlist: fall back to the raw scans
   NAME = N || {};
   renderAll();
   if (pendingSec) { const s = pendingSec; pendingSec = null; scrollToSec(s); }
@@ -132,7 +133,7 @@ function readOf(r) { const p50 = pct(r.a50, r.b50), score = Math.round(0.5 * p50
 function renderAll() {
   const R = rows();
   if (!R.length) return;
-  renderHero(R); renderPulse(R); renderTable(); renderArchive(R); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
+  renderHero(R); renderPulse(R); renderTable(); renderArchive(R); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderShortlist(); renderScans();
   renderSteps(R); renderUniverse(R);
 }
 
@@ -142,9 +143,12 @@ function renderUniverse(R) {
   const nInd = S && S.s ? new Set(Object.values(S.s).map(e => e.i).filter(Boolean)).size : 0, noInd = S && S.s ? Object.values(S.s).filter(e => !e.i).length : 0;
   const g3 = indGroups().length, nLiqInd = S && S.ind ? Object.keys(S.ind).filter(k => k !== "_market").length : 0;
   const liq1 = stocks(e => e.t >= 1).length;
-  $("uniPulse").textContent = `the ${nIN(t.n)} NSE stocks and ETFs that traded on ${fmtD(t.d)}. Breadth includes ETFs and index funds; the stock lists elsewhere on this page leave them out. % above an average counts only stocks with enough history for that average.`;
+  const co = B.basis === "companies";
+  $("uniPulse").textContent = co ? `the ${nIN(t.n)} NSE-listed companies that traded on ${fmtD(t.d)} — ETFs, index funds, REITs and InvITs are left out (series restated on this basis on ${fmtD(B.restated)}). % above an average counts only companies with enough history for it; fresh highs / lows need the full window of history.`
+    : `the ${nIN(t.n)} NSE stocks and ETFs that traded on ${fmtD(t.d)}. Breadth includes ETFs and index funds; the stock lists elsewhere on this page leave them out. % above an average counts only stocks with enough history for that average.`;
   const funds = t.h1m - stocks(e => (e.hb || 0) & 1).length;
-  $("uniHl").textContent = `the ${nIN(t.n)} stocks and ETFs that traded. Tapping a number lists companies only (${nIN(nStocks)} traded in the last 5 sessions), so the list can be shorter than the count — tonight ${funds >= 0 ? nIN(funds) : 0} of the ${nIN(t.h1m)} 1-month highs are ETFs or index funds.`;
+  $("uniHl").textContent = co ? `the ${nIN(t.n)} companies that traded, intraday high / low past the previous 21 / 126 / 252 sessions, full window of history required. Tapping a number lists the same companies.`
+    : `the ${nIN(t.n)} stocks and ETFs that traded. Tapping a number lists companies only (${nIN(nStocks)} traded in the last 5 sessions), so the list can be shorter than the count — tonight ${funds >= 0 ? nIN(funds) : 0} of the ${nIN(t.h1m)} 1-month highs are ETFs or index funds.`;
   $("uniInd").textContent = `${g3} industries with 3+ companies, out of ${nInd} Yahoo Finance industries across ${nIN(nStocks)} companies (${nIN(noInd)} have no industry label and are left out).`;
   $("uniTurn").textContent = `${nLiqInd} industries with 3+ liquid companies (₹0.5 Cr+ average daily turnover), compared with the median of all of them.`;
   if (S) $("uniRs").textContent = `${nIN(S.rsUniverse)} liquid companies rated: ₹1 Cr+ average daily turnover, price ₹10+, about a year of history. ETFs and index funds are left out.`;
@@ -156,7 +160,7 @@ function renderUniverse(R) {
 /* ── the 4-step read: Market → Sectors → Stocks → Setups ── */
 const V = {};
 const TABS = ["market", "sectors", "stocks", "setups"];
-const TAB_OF = { pulse: "market", table: "market", hl: "market", heat60: "market", archive: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
+const TAB_OF = { shortlist: "setups", newrs: "stocks", pulse: "market", table: "market", hl: "market", heat60: "market", archive: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
 const TITLES = { market: "Step 1 · Market breadth tonight — Ganesh Charts", sectors: "Step 2 · Leading and turnaround industries — Ganesh Charts", stocks: "Step 3 · Relative-strength leaders — Ganesh Charts", setups: "Step 4 · Tonight's breakout setups — Ganesh Charts" };
 function setHtml(id, h) { const e = $(id); if (e) e.innerHTML = h; }
 function setText(id, t) { const e = $(id); if (e) e.textContent = t; }
@@ -226,6 +230,14 @@ addEventListener("popstate", () => route(false));
 addEventListener("hashchange", () => route(false));
 route(true);
 
+function indexRead(t, word) {
+  if (t.ix == null || t.ix50 == null) return "";
+  const a50 = t.ix > t.ix50, a200 = t.ix200 != null ? t.ix > t.ix200 : null;
+  const txt = `Nifty 500 ${a50 ? "above" : "below"} its 50-day${a200 == null ? "" : ` and ${a200 ? "above" : "below"} its 200-day`}${t.dd != null ? ` · ${t.dd} distribution days in 25` : ""}.`;
+  const bull = a50 && a200 !== false, bear = !a50 && a200 === false;
+  const clash = (word === "Weak" && a50) || (word === "Strong" && !a50);
+  return txt + (clash ? ` Breadth ${word.toLowerCase()} but the index is ${a50 ? "above" : "below"} its 50-day — mixed signals.` : bull && word === "Strong" ? " Breadth and index agree." : bear && word === "Weak" ? " Breadth and index agree." : "");
+}
 function renderHero(R) {
   const t = R[0], { p50, score, word } = readOf(t);
   const [cls, text] = word === "Strong" ? ["s", "Breadth is broad: most stocks are above the 50-day and fresh highs lead lows. Conditions favour pressing quality breakouts."]
@@ -235,7 +247,7 @@ function renderHero(R) {
   setText("rdDate", fmtD(t.d)); setText("rdScore", score); $("condBar").style.left = `${score}%`; setText("condPct", `${score}/100`);
   setText("rsP50", `${p50}%`); $("rsP50").className = p50 >= 50 ? "up" : "down";
   setText("rsHL", `${nIN(t.h1m)} / ${nIN(t.l1m)}`); $("rsHL").className = t.h1m >= t.l1m ? "up" : "down";
-  if (R[1]) setText("rdCmp", `Breadth ${score}, was ${readOf(R[1]).score} on ${fmtD(R[1].d)}.`);
+  if (R[1]) setText("rdCmp", `Breadth ${score}, was ${readOf(R[1]).score} on ${fmtD(R[1].d)}. ${indexRead(t, word)}`);
 }
 function renderPulse(R) {
   const t = R[0], p50 = pct(t.a50, t.b50), p200 = pct(t.a200, t.b200), p20 = pct(t.a20, t.b20), th = t.thU - t.thD;
@@ -244,13 +256,17 @@ function renderPulse(R) {
   const box = $("tiles"); box.innerHTML = "";
   const tile = (lab, val, sub, cls, term, delta) => { const d = el("div", "tile"), sm = el("small"); sm.append(term ? termEl(lab, term) : lab); d.append(sm); d.append(el("b", cls, val), el("span", null, sub)); if (delta) d.append(el("span", "vdelta", delta)); box.append(d); };
   if (y) { const a = readOf(t), b = readOf(y); tile("Breadth score", `${a.score}/100`, a.word, a.word === "Strong" ? "up" : a.word === "Weak" ? "down" : "", "breadth score", dl(a.score, b.score)); }
-  tile("Up 4.5%+ today", nIN(t.up45), `down 4.5%+: ${nIN(t.dn45)}`, t.up45 > t.dn45 ? "up" : "down", "Up / down 4.5%");
+  const pcN = (x, p) => p != null ? `${p}%` : `${Math.round(x / Math.max(1, t.n) * 1000) / 10}%`;
+  tile("Up 4.5%+ today", pcN(t.up45, t.up45p), `${nIN(t.up45)} up · ${nIN(t.dn45)} (${pcN(t.dn45, t.dn45p)}) down`, t.up45 > t.dn45 ? "up" : "down", "Up / down 4.5%");
   tile("1-month highs vs lows", `${nIN(t.h1m)} / ${nIN(t.l1m)}`, t.h1m > t.l1m ? "highs lead" : "lows lead", t.h1m > t.l1m ? "up" : "down", null, y ? `was ${nIN(y.h1m)} / ${nIN(y.l1m)}` : "");
   tile("52-week highs vs lows", `${nIN(t.h52)} / ${nIN(t.l52)}`, "intraday", t.h52 > t.l52 ? "up" : "down");
   tile("Above 20-day avg", `${p20}%`, `${nIN(t.a20)} of ${nIN(t.a20 + t.b20)}`, p20 >= 50 ? "up" : "down");
   tile("Above 50-day avg", `${p50}%`, `${nIN(t.a50)} of ${nIN(t.a50 + t.b50)}`, p50 >= 50 ? "up" : "down", null, y ? dl(p50, pct(y.a50, y.b50), " pts") : "");
   tile("Above 200-day avg", `${p200}%`, `${nIN(t.a200)} of ${nIN(t.a200 + t.b200)}`, p200 >= 50 ? "up" : "down");
-  tile("Monthly thrust", sgn(th), `${t.thU} up 25% · ${t.thD} down 25%`, th > 0 ? "up" : th < 0 ? "down" : "", "Monthly thrust");
+  const thp = t.thUp != null ? Math.round((t.thUp - t.thDp) * 10) / 10 : Math.round(th / Math.max(1, t.n) * 1000) / 10;
+  tile("Monthly thrust", `${thp > 0 ? "+" : ""}${thp}%`, `${t.thU} up 25% − ${t.thD} down 25% (${sgn(th)} stocks)`, th > 0 ? "up" : th < 0 ? "down" : "", "Monthly thrust");
+  if (t.nL != null) { const lp = pct(t.a50L, t.b50L), ls = Math.round(0.5 * lp + 0.5 * pct(t.h1mL, t.l1mL)); tile("Liquid breadth", `${ls}/100`, `₹1 Cr+ turnover · ${nIN(t.nL)} companies · ${lp}% > 50-day`, ls >= 60 ? "up" : ls <= 40 ? "down" : "", "breadth score"); }
+  if (t.ix != null && t.ix50 != null) tile("Nifty 500", nIN(Math.round(t.ix)), `${t.ix > t.ix50 ? "above" : "below"} 50-day${t.ix200 != null ? ` · ${t.ix > t.ix200 ? "above" : "below"} 200-day` : ""}${t.dd != null ? ` · ${t.dd} dist. days` : ""}`, t.ix > t.ix50 ? "up" : "down");
 }
 
 function renderArchive(R) {
@@ -347,6 +363,7 @@ function renderHeat(R) {
   }
 }
 
+const IND_MIN = 8;     // industries need this many companies to be ranked (fewer = one stock swings the share)
 function indGroups() {
   const by = new Map();
   for (const [s, e] of stocks(e => e.i)) { if (!by.has(e.i)) by.set(e.i, []); by.get(e.i).push([s, e]); }
@@ -374,9 +391,12 @@ function renderInd() {
     names.forEach(([n, k]) => sel.append(new Option(id === "indPick" ? `${n} (${k})` : n, n)));
     sel.value = cur;
   }
-  const st = G.map(([i, a]) => ({ i, n: a.length, p3: a.filter(([, e]) => (e.hb || 0) & 14).length / a.length * 100, p1: a.filter(([, e]) => e.hb).length / a.length * 100 }))
+  const st = G.filter(([, a]) => a.length >= IND_MIN).map(([i, a]) => ({ i, n: a.length, p3: a.filter(([, e]) => (e.hb || 0) & 14).length / a.length * 100, p1: a.filter(([, e]) => e.hb).length / a.length * 100 }))
     .filter(x => x.p1 > 0).sort((x, y) => y.p3 - x.p3 || y.p1 - x.p1);
-  $("indNote").textContent = `${fmtD(S.d)} · ${st.length} industries with at least one fresh high, ranked by the share of their companies at a 3-month high (dark) and a 1-month high (pale). Tap one for all its stocks.`;
+  const small = G.filter(([, a]) => a.length < IND_MIN).length, unc = stocks(e => !e.i).length;
+  $("indNote").textContent = `${fmtD(S.d)} · ${st.length} industries with ${IND_MIN}+ companies and at least one fresh high, ranked by the share at a 3-month high (dark) and a 1-month high (pale). ${small} smaller industries (3–${IND_MIN - 1} companies) are not ranked — one stock would swing them — but stay in the picker. Tap one for all its stocks.`;
+  if (!$("uncBtn")) { const b = el("button", "more", ""); b.id = "uncBtn"; b.type = "button"; $("indMore").after(b); b.onclick = () => panel($("indPanel"), `Unclassified · ${stocks(e => !e.i).length} companies with no Yahoo industry`, stocks(e => !e.i).map(([s, e]) => [s, e]).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)), e => `₹${Math.round(e.t || 0)} Cr/day${e.hb ? " · ★" : ""}`, "Biggest by turnover first. They are left out of the industry panels; an override table (site/universe_overrides.json) can map them."); }
+  $("uncBtn").textContent = `Unclassified companies (${unc}) — no Yahoo industry`;
   const box = $("indList"); box.innerHTML = "";
   st.slice(0, indShown).forEach(x => barRow(box, x.i, `${x.n} companies`, x.p3, x.p1, Math.round(x.p3) === Math.round(x.p1) ? `${Math.round(x.p1)}%` : `${Math.round(x.p3)}% · ${Math.round(x.p1)}%`, () => openIndustry($("indPanel"), x.i)));
   $("indMore").hidden = st.length <= indShown; V.lead = st;
@@ -393,24 +413,30 @@ function renderTurn() {
   $("turnNote").textContent = `${st.length} industries that were weak (lagging over 6 months, or mostly below the 50-day) and are now turning: share above the 50-day up ${g}+ points in 20 sessions and beating the market (median ${sgn(m.r20)}% in 20 days). Grey bar = 20 sessions ago, teal = the gain; the numbers on the right say the same.`;
   V.turn = st;
   const box = $("turnList"); box.innerHTML = "";
-  st.slice(0, 20).forEach(x => barRow(box, x.i, `${x.stage} · 20d ${sgn(x.r20)}% · 6M ${sgn(x.r126)}% · ${x.n} companies`, x.gain, x.gain, `${x.a50p}% → ${x.a50}%`, () => openIndustry($("turnPanel"), x.i), x.a50p));
+  st.slice(0, 20).forEach(x => {
+    const ew = x.r20eq, tw = x.r20w, clash = ew != null && tw != null && (Math.sign(ew) !== Math.sign(tw) || Math.abs(ew - tw) > 5);
+    barRow(box, x.i, `${x.stage} · 20d median ${sgn(x.r20)}%${ew != null ? ` · equal-wt ${sgn(ew)}% vs turnover-wt ${sgn(tw)}%${clash ? " ⚠ disagree" : ""}` : ""} · ${x.n} companies`, x.gain, x.gain, `${x.a50p}% → ${x.a50}%`, () => openIndustry($("turnPanel"), x.i), x.a50p);
+  });
   if (!st.length) box.append(el("div", "empty", "No turnaround industries right now — try a smaller gain."));
 }
 $("turnGain").onchange = () => { renderTurn(); renderSteps(rows()); };
 
 function renderRsUp() {
   const box = $("rsuList"); box.innerHTML = "";
-  if (!S || !Object.values(S.s).some(e => e.x5 != null)) { $("rsuNote").textContent = "Not available yet."; return; }
+  if (!S || !Object.values(S.s).some(e => e.x5 != null || e.x10 != null)) { $("rsuNote").textContent = "Not available yet."; return; }
   const up = +$("rsuUp").value, min = parseInt($("rsuMin").value) || 1;
-  const arr = stocks(e => e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= up && e.rs >= min && e.t >= 1);
+  const k10 = Object.values(S.s).some(e => e.x10 != null);
+  const X = e => k10 ? e.x10 : e.x5, XP = e => k10 ? e.x10p : e.x5p, RW = e => k10 ? e.rs10 : e.rsw;
+  const arr = stocks(e => X(e) != null && RW(e) != null && X(e) > 0 && X(e) > XP(e) && e.rs - RW(e) >= up && e.rs >= min && e.t >= 1);
   const by = new Map(); for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
   V.rsu = arr.length;
   const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  $("rsuNote").textContent = `${fmtD(S.d)} · ${arr.length} stocks in ${groups.length} industries whose relative strength vs the Nifty 500 improved this week compared with last week, with the RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first.`;
+  const nS = k10 && S.cfg ? S.cfg.rs_improve_sessions : 5;
+  $("rsuNote").textContent = `${fmtD(S.d)} · ${arr.length} stocks in ${groups.length} industries whose price relative to the Nifty 500 rose over the last ${nS} sessions, and by more than in the ${nS} sessions before, with the RS rating up ${up}+ points versus ${nS} sessions ago (now ${min}+). Grouped by industry, most names first.`;
   groups.slice(0, rsuShown).forEach(([name, list]) => {
-    list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
+    list.sort((a, b) => (b[1].rs - RW(b[1])) - (a[1].rs - RW(a[1])));
     const g = el("div", "rsug"), h = el("h4"); h.append(name, " ", el("span", null, `${list.length}`)); const c = el("div", "chips");
-    chips(c, list.map(([s, e]) => [s, e]), e => `RS ${e.rs} (+${e.rs - e.rsw})`, 6, 50);
+    chips(c, list.map(([s, e]) => [s, e]), e => `RS ${e.rs} (+${e.rs - RW(e)}) · ADR ${e.adr ?? "–"}%`, 6, 50);
     g.append(h, c); box.append(g);
   });
   if (!arr.length) box.append(el("div", "empty", "No stocks pass — try a smaller rise."));
@@ -437,40 +463,111 @@ for (const id of ["momGain", "momDays", "momInd"]) $(id).addEventListener(id ===
 function renderRs() {
   if (!S) return;
   const min = parseInt($("rsMin").value) || 1, ind = $("rsInd").value;
-  const arr = stocks(e => e.rs >= min && (!ind || e.i === ind)).map(([s, e]) => [s, e.rs]).sort((a, b) => b[1] - a[1]);
+  const arr = stocks(e => e.rs >= min && (!ind || e.i === ind)).map(([s, e]) => [s, e]).sort((a, b) => b[1].rs - a[1].rs);
   $("rsNote").textContent = `${arr.length} stocks rated ${min}+${ind ? ` in ${ind}` : ""}, of ${nIN(S.rsUniverse)} rated. 99 = beat 99% of them over 12 months, the latest 3 months counting double.`;
-  chips($("rsChips"), arr, v => `RS ${v}`, 24);
+  chips($("rsChips"), arr, e => `RS ${e.rs}${e.adr != null ? ` · ADR ${e.adr}%` : ""}`, 24);
+  renderNew();
   $("rsMore").hidden = true;
 }
 for (const id of ["rsMin", "rsInd"]) $(id).addEventListener("change", () => { rsShown = 60; renderRs(); });
+function renderNew() {
+  if (!$("newChips")) return;
+  const arr = stocks(e => e.rsn != null).map(([s, e]) => [s, e]).sort((a, b) => b[1].rsn - a[1].rsn);
+  const c = S && S.cfg ? S.cfg : { new_issue_min_sessions: 63, rs_min_sessions: 240, rs_min_turnover_cr: 1, rs_min_price: 10 };
+  $("newNote").textContent = arr.length ? `${arr.length} companies listed for ${Math.round(c.new_issue_min_sessions / 21)}–12 months (${c.new_issue_min_sessions}–${c.rs_min_sessions - 1} sessions of history), ₹${c.rs_min_turnover_cr} Cr+ turnover, price ₹${c.rs_min_price}+, ranked among themselves (1–99) on their return since listing plus the latest quarter. Not comparable with the main RS rating.`
+    : "Arrives with the next evening update.";
+  chips($("newChips"), arr, e => `New RS ${e.rsn}${e.adr != null ? ` · ADR ${e.adr}%` : ""}`, 12);
+}
 $("rsMore").onclick = () => { rsShown += 150; renderRs(); };
+
+/* ── Step 4 shortlist (data/setups.json, built nightly by .github/workflows/setups.py) ── */
+const STATE_TXT = { watching: "Watching", triggered: "Triggered", extended: "Extended", study: "Study only", stale: "Expired", noTrigger: "No trigger yet" };
+function setupTable(list, opts = {}) {
+  const tb = el("table", "st2" + ($("slAll") && $("slAll").checked ? " all" : ""));
+  const cols = [["#", null], ["Stock", null], ["State", null], ["Close", null], ["Trigger", "Trigger"], ["Stop", null], ["Risk", "Risk"], ["Risk / ADR", null, "x1"],
+    ["To trigger", null, "x1"], ["RS", "RS", "x1"], ["ADR", null, "x2"], ["Turnover", null, "x2"], ["Rel. vol", "RVOL", "x2"], ["Valid", null, "x2"]];
+  const h = tb.createTHead().insertRow();
+  cols.forEach(([n, term, cls]) => { const th = el("th"); th.scope = "col"; if (cls) th.className = cls; if (term && GLOSS[term]) th.append(termEl(n, term)); else th.textContent = n; h.append(th); });
+  const body = tb.createTBody(), L = list.map(x => x.symbol);
+  list.forEach((x, i) => {
+    const tr = body.insertRow();
+    let ci = 0;
+    const td = (v, cls) => { const c = tr.insertCell(); if (cls) c.className = cls; c.dataset.l = cols[ci++][0]; if (v instanceof Node) c.append(v); else c.textContent = v ?? "—"; return c; };
+    td(String(i + 1));
+    const c1 = el("div"), a = stockLink(el("a", null, x.symbol), x.symbol, L); c1.append(a);
+    const nm = coName(x.symbol); if (nm) c1.append(el("span", "co", nm));
+    const bd = el("div", "badges");
+    (x.scanners || [x.scanner]).forEach(k => { const b = el("span", "bdg" + (k === (x.stopFrom || x.scanner) ? " src" : ""), (SU.names || {})[k] || k); b.title = k === (x.stopFrom || x.scanner) ? "Trigger and stop come from this scanner (tightest valid stop)" : "Also found by this scanner"; bd.append(b); });
+    c1.append(bd);
+    if (x.events && x.events.length) c1.append(el("span", "ev", "⚑ " + x.events.join(" · ")));
+    if (x.note) c1.append(el("span", "ev", x.note));
+    td(c1);
+    const stt = el("span", x.state === "triggered" ? "st-t" : "st-w", STATE_TXT[x.state] || x.state);
+    const sc = td(stt); if (x.ext != null && x.state !== "watching") sc.append(el("span", "co", `${x.ext >= 0 ? "+" : ""}${x.ext}% vs trigger`));
+    td(`₹${(+x.close).toFixed(1)}`);
+    td(x.trigger ? `₹${(+x.trigger).toFixed(1)}` : "—");
+    const s2 = td(x.stop ? `₹${(+x.stop).toFixed(1)}` : "—"); if (x.stopSrc) s2.append(el("span", "co", x.stopSrc));
+    td(x.risk != null ? `${x.risk}%` : "—", "down");
+    td(x.riskAdr != null ? `${x.riskAdr}×` : "—", "x1");
+    td(x.state === "watching" && x.dist != null ? `${x.dist}%` : x.ext != null ? `${x.ext >= 0 ? "+" : ""}${x.ext}% past` : "—", "x1");
+    td(x.rs ?? "—", "x1");
+    td(x.adr != null ? `${x.adr}%` : "—", "x2");
+    td(x.t != null ? `₹${nIN(Math.round(x.t))} Cr` : "—", "x2");
+    td(x.rv != null ? `${x.rv}×` : "—", "x2");
+    td(x.valid ? `${x.age || 1} of ${x.valid}` : "—", "x2");
+  });
+  return tb;
+}
+function renderShortlist() {
+  const box = $("slTable").parentNode, grp = $("slGroups"); grp.innerHTML = "";
+  if (!SU) { $("slRules").textContent = "Tonight's shortlist is not ready yet — it is built after the evening scan. The raw scanner lists are below."; box.innerHTML = ""; $("slCounts").textContent = ""; return; }
+  const R = SU.regime, rr = R.rules, c = SU.counts, cfg = SU.config;
+  $("slRules").innerHTML = `Step 1 says <b>${R.word}</b> (breadth ${R.score}/100), so the default list keeps only: RS <b>${rr.rs}+</b>, risk <b>${rr.risk}% or less</b>, turnover <b>₹${rr.turnover} Cr+</b>, at most <b>${rr.max}</b> stocks${rr.countertrend === "separate" ? ", and countertrend scanners (bottoms, first base, CHoCH, undercut) shown apart — they fail more often in a weak market" : ""}. One row per stock: the badges are every scanner that found it; the gold badge gave the trigger and the tightest valid structural stop. Ranked by the composite score on the methodology page. A setup triggers when a session <b>closes</b> at or above the trigger.`;
+  $("slCounts").innerHTML = `${fmtD(SU.date)}: <b>${nIN(c.rows)}</b> scanner rows (<b>${nIN(c.unique)}</b> unique stocks) → <b>${nIN(c.gatedRows)}</b> rows / <b>${nIN(c.gatedUnique)}</b> stocks pass the tradability gate → <b>${nIN(c.actionableUnique)}</b> stocks with a live, in-cap setup → <b>${c.shortlist}</b> pass the ${R.word.toLowerCase()}-market gate${c.overMax ? ` (top ${rr.max} shown, ${c.overMax} more qualified)` : ""}.`;
+  box.innerHTML = ""; box.append(setupTable(SU.shortlist));
+  if (!SU.shortlist.length) box.append(el("p", "empty", `No stock passes tonight's ${R.word.toLowerCase()}-market gate. That is an answer too: there is nothing worth the risk.`));
+  const add = (title, note, list) => {
+    if (!list || !list.length) return;
+    const d = el("details", "grp"), sm = el("summary", null, `${title} (${list.length})`); d.append(sm, el("p", null, note));
+    const w = el("div", "twrap sl"); d.addEventListener("toggle", () => { if (d.open && !w.childNodes.length) w.append(setupTable(list)); }, { once: false }); d.append(w); grp.append(d);
+  };
+  add("Countertrend setups", "Bottoms, first base after the turn, CHoCH and undercuts — they buy weakness and have a higher failure rate in a weak market. Shown apart, not hidden.", SU.countertrend);
+  add("Triggered, within reach", `Closed past the trigger by no more than ${cfg.MAX_EXT_PCT}% or ${cfg.MAX_EXT_ADR}× ADR (whichever is smaller) — all scanners, before the regime gate.`, SU.groups.triggered);
+  add("Extended — too far past the trigger", "Already beyond the extension limit: chasing here means a wider real stop. Wait for a new setup.", SU.groups.extended);
+  add("Study only — stop too far", `Risk above ${cfg.MAX_RISK_PCT}% or above ${cfg.MAX_RISK_ADR}× the stock's ADR. Includes same-day episodic pivots, where the EP-day low is usually too far: the tradeable EP is the delayed one.`, SU.groups.study);
+  add("Expired", `Seen for more than ${cfg.VALID_SESSIONS} sessions without triggering (strong-start entries: ${cfg.VALID_SESSIONS_BY_SCANNER.startlive}).`, SU.groups.stale);
+  const rm = {}; Object.values(SU.perScanner).forEach(p => Object.entries(p.removed).forEach(([k, v]) => rm[k] = (rm[k] || 0) + v));
+  $("uniGate").textContent = `the tradability gate: companies only (no ETFs, index funds, REITs / InvITs), 20-day turnover ₹${cfg.MIN_TURNOVER_CR} Cr+, price ₹${cfg.MIN_PRICE}+, not under ASM / GSM surveillance or trade-to-trade, not apparently locked at a circuit, and enough history for the scanner's lookbacks. Removed tonight: ${Object.entries(rm).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · ") || "none"}. Earnings / ex-dates: ${SU.events}.`;
+}
+$("slAll") && $("slAll").addEventListener("change", () => renderShortlist());
 
 const SCANS = [
   ["ep", "Episodic pivots (Stockbee)", "Episodic pivot", "A neglected stock jumps 8%+ on the biggest volume in months after a surprise — trigger above the EP-day high, stop at its low."],
   ["bottom", "Bottom finder", "Bottom finder", "4th base of a fall, or a selling climax (sharpest fall on the highest volume) — trigger at the break, stop at the low."],
   ["kell", "First base after the turn", "Kell", "Kell cycle: beaten down, turned up above the 9/21/50 EMA, now in its 1st–2nd base."],
-  ["qulla", "Qullamaggie setups", "Qullamaggie", "Breakouts after a big move, and episodic pivots (10%+ gaps on big volume)."],
+  ["qulla", "Qullamaggie-style base", "Qullamaggie", "Breakouts after a big move, and episodic pivots (10%+ gaps on big volume)."],
   ["tight", "Tight near highs", "Tight", "Tight range just under the high — anticipated breakouts."],
-  ["vcp", "VCP (Minervini)", "VCP", "Volatility contraction patterns in Stage-2 uptrends."],
-  ["manas", "Manas Arora setups", "Manas", "Momentum leaders in tight bases."],
-  ["start", "Manas · tomorrow's watchlist", "Watch", "Strong-start candidates for the next session, with a watch score."],
-  ["startlive", "Manas · entries (3 days)", "Manas", "Strong starts that triggered in the last 3 sessions."],
+  ["vcp", "VCP (Minervini trend template)", "VCP", "Volatility contraction patterns in Stage-2 uptrends."],
+  ["manas", "Manas-style momentum", "Manas", "Momentum leaders in tight bases."],
+  ["start", "Strong-start watch (Manas-style)", "Watch", "Strong-start candidates for the next session, with a watch score."],
+  ["startlive", "Strong-start entries (3 days)", "Manas", "Strong starts that triggered in the last 3 sessions."],
   ["flag", "Flags", "Flag", "Tight flags after a sharp pole."],
-  ["base", "Bases (cup / flat)", "Bases", "Classic bases near the pivot."],
+  ["base", "Cup / flat base", "Bases", "Classic bases near the pivot."],
   ["india", "India momentum", "India", "High-momentum stocks near highs."],
   ["undercut", "Undercut & rally", "Undercut", "Undercut of support and reclaim."],
-  ["smc", "Smart Money (CHoCH + gap)", "Smart Money", "Change of character, then a pullback into the gap / order block."],
-  ["rvol", "Relative volume", "RVOL", "Unusual-volume breakouts (purple dot)."],
-  ["canslim", "CAN SLIM", "CAN SLIM", "Earnings + price leaders."],
+  ["smc", "CHoCH + gap", "Smart Money", "Change of character, then a pullback into the gap / order block."],
+  ["rvol", "Purple dot (relative volume)", "RVOL", "Unusual-volume breakouts (purple dot)."],
+  ["canslim", "CAN SLIM-style", "CAN SLIM", "Earnings + price leaders."],
 ];
 function renderScans() {
   const grid = $("scanGrid"); grid.innerHTML = "";
   if (!SC || !SC.modes) { $("scanNote").textContent = "Tonight's scan results are not available yet — the scan runs after the close."; return; }
   const shownN = SCANS.filter(([k]) => SC.modes[k]).length;
-  $("scanNote").textContent = `${shownN} scanners, ${fmtD(SC.dataDate)} data. Top names per scanner; trigger = pivot / base high, risk = distance to each scanner's own stop. Not advice — check every chart.`;
+  $("scanNote").textContent = SU ? `${shownN} scanners, ${fmtD(SC.dataDate)} data, after the tradability gate (counts per scanner show what was removed and why). Every row: close, trigger, the scanner's structural stop, risk, risk ÷ ADR, distance to trigger, RS. Not advice — check every chart.`
+    : `${shownN} scanners, ${fmtD(SC.dataDate)} data (raw lists — the gated shortlist is not ready yet). Not advice — check every chart.`;
   for (const [k, name, gk, desc] of SCANS) {
     const m = SC.modes[k]; if (!m) continue;
-    const res = m.results || [];
+    const res = SU && SU.rows[k] ? SU.rows[k] : (m.results || []);
     const box = el("div", "scan"); box.id = `scan-${k}`;
     const h = el("h4"), nb = el("b", null, name);
 
@@ -481,7 +578,13 @@ function renderScans() {
     hb.setAttribute("aria-expanded", String(!box.classList.contains("fold")));
     hb.onclick = () => { box.classList.toggle("fold"); hb.setAttribute("aria-expanded", String(!box.classList.contains("fold"))); };
     box.append(h, el("p", null, desc));
+    if (SU && SU.perScanner[k]) { const p = SU.perScanner[k], rmv = Object.entries(p.removed).map(([a, b]) => `${a} ${b}`).join(", ");
+      box.append(el("p", "gate", `${p.rows} found → ${p.afterGate} after the gate${rmv ? ` (${rmv})` : ""} · watching ${p.watching} · triggered ${p.triggered} · extended ${p.extended} · study ${p.study}${p.stale ? ` · expired ${p.stale}` : ""}${p.noTrigger ? ` · no trigger yet ${p.noTrigger}` : ""}`)); }
     if (!res.length) { box.append(el("div", "empty", "Nothing passes tonight.")); grid.append(box); continue; }
+    if (SU && SU.rows[k]) { const w = el("div", "twrap sl"), lst = [...res].sort((a, b) => ["watching", "triggered", "extended", "study", "stale", "noTrigger"].indexOf(a.state) - ["watching", "triggered", "extended", "study", "stale", "noTrigger"].indexOf(b.state) || (a.risk ?? 99) - (b.risk ?? 99));
+      let n = 8; const drawS = () => { w.innerHTML = ""; w.append(setupTable(lst.slice(0, n))); }; drawS(); box.append(w);
+      if (lst.length > n) { const mb = el("button", "more", `Show all ${lst.length}`); mb.onclick = () => { n = lst.length; drawS(); mb.remove(); }; box.append(mb); }
+      grid.append(box); continue; }
     const tb = el("table", "st"); let shown = 8;
     const draw = () => {
       tb.innerHTML = "";

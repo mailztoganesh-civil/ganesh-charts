@@ -266,8 +266,7 @@ function analyseBase(c, cfg, niftyMap) {
   if (status === "Extended" && !cfg.showExt) return null;
   if (status === "Forming" && -dist > cfg.maxBelow) return null;
   const buyPoint = Math.max(pivot, close > pivot ? close : pivot);
-  const stop8 = buyPoint * 0.92, stopBase = b.stopRef * 0.995;
-  const stop = Math.max(stop8, stopBase);
+  const stop = b.stopRef * 0.995;                                         // structural: just under the base low (no fixed-% floor)
   const ad = adGrade(c);
   let rsNifty = null;
   if (niftyMap && niftyMap.size) {
@@ -279,7 +278,7 @@ function analyseBase(c, cfg, niftyMap) {
     dist: Math.round(dist * 10) / 10, depth: Math.round(b.depth * 10) / 10, weeks: b.weeks, prior: Math.round(b.prior),
     handleDepth: b.handleDepth ? Math.round(b.handleDepth * 10) / 10 : null, handleWeeks: b.handleWeeks || null,
     volX: Math.round(volX * 100) / 100, ad: ad.grade, adRatio: ad.ratio, off52: Math.round(off52 * 10) / 10,
-    stop, stopPct: Math.round((1 - stop / buyPoint) * 1000) / 10, s50, s200,
+    stop, stopType: "Base low", stopPct: Math.round((1 - stop / buyPoint) * 1000) / 10, s50, s200,
     rsScore: rsScoreOf(C), rsNifty: rsNifty === null ? null : Math.round(rsNifty * 10) / 10, others: bases.slice(1).map(x => x.type),
   };
 }
@@ -395,7 +394,9 @@ function analyseCanslim(c, cfg, niftyMap) {
   else if (dist > 5) status = "Extended";
   else status = "Near pivot";
   const buyPoint = Math.max(pivot, close > pivot ? close : pivot);
-  const stop = Math.max(buyPoint * 0.92, base ? base.stopRef * 0.995 : 0);
+  let lo10 = Infinity; for (let j = Math.max(0, k - 9); j <= k; j++) lo10 = Math.min(lo10, L[j]);
+  const stop = (base ? base.stopRef : lo10) * 0.995;                    // structural: base low (or 10-day low), no fixed-% floor
+  const stopType = base ? "Base low" : "10-day low";
   let rsNifty = null, rsLineHigh = null;
   if (niftyMap && niftyMap.size) {
     const n0 = niftyMap.get(ymd(c[k - 126].date)), n1 = niftyMap.get(ymd(c[k].date));
@@ -423,7 +424,7 @@ function analyseCanslim(c, cfg, niftyMap) {
   }
   return {
     fund, accel: fund && fund.q !== null && fund.qPrev !== null ? fund.q > fund.qPrev : null,
-    mode: "canslim", close, date: ymd(c[k].date), pivot, zoneTop: pivot * 1.05, stop, stopPct: Math.round((1 - stop / buyPoint) * 1000) / 10,
+    mode: "canslim", close, date: ymd(c[k].date), pivot, zoneTop: pivot * 1.05, stop, stopType, stopPct: Math.round((1 - stop / buyPoint) * 1000) / 10,
     status, dist: Math.round(dist * 10) / 10, base: base ? base.type : null, baseWeeks: base ? base.weeks : null,
     newHighDaysAgo, off52: Math.round(off52 * 10) / 10, ad: ad.grade, adRatio: ad.ratio, volX: Math.round(volX * 100) / 100,
     iProxy, volTrend: v200 > 0 ? Math.round(v50 / v200 * 100) / 100 : 1, rsScore: rsScoreOf(C),
@@ -523,7 +524,8 @@ function analyseFlag(c, cfg) {
   const pivot = ib ? H[k - 1] : h3;
   const trigger = day1 ? close : pivot * 1.001;
   const lodRisk = (trigger - L[k]) / trigger * 100;
-  const sl = lodRisk <= 3 ? L[k] : trigger * 0.975;
+  let flagLow = L[k]; for (let j = peak + 1; j <= k; j++) flagLow = Math.min(flagLow, L[j]);
+  const sl = lodRisk <= 3 ? L[k] : flagLow * 0.995;                    // structural: day low, else the flag's low
   const risk = (trigger - sl) / trigger * 100;
   const coilEnd = day1 ? k - 1 : k;
   const miniCoil = [0, 1, 2].every(d => (H[coilEnd - d] - L[coilEnd - d]) < 0.6 * avgRng);
@@ -533,7 +535,7 @@ function analyseFlag(c, cfg) {
     `Pole +${pole.toFixed(0)}%`, `Flag ${flagDays}d, ${depth.toFixed(0)}% deep`, `ATR ${atrPct.toFixed(1)}%`, `1M ${m1 >= 0 ? "+" : ""}${m1.toFixed(0)}%`];
   if (!day1) tags.push(`3-day range ${tight3.toFixed(1)}%`);
   return {
-    fails, near, mode: "flag", close, date: ymd(c[k].date), trigger, sl, risk: Math.round(risk * 10) / 10, stopType: lodRisk <= 3 ? "Day low" : "2.5%",
+    fails, near, mode: "flag", close, date: ymd(c[k].date), trigger, sl, risk: Math.round(risk * 10) / 10, stopType: lodRisk <= 3 ? "Day low" : "Flag low",
     day1, ib, miniCoil, pole: Math.round(pole), poleDays: peak - loIdx, flagDays, depth: Math.round(depth * 10) / 10, atr: Math.round(atrPct * 10) / 10,
     m1: Math.round(m1), tight3: Math.round(tight3 * 10) / 10, volRatio: Math.round(volRatio * 100) / 100,
     e10: e10[k], e20: e20[k], dist: Math.round((trigger - close) / trigger * 1000) / 10, turn: Math.round(close * v30 / 1e6) / 10, tags,
@@ -633,8 +635,9 @@ function analyseManas(c, niftyMap, cfg) {
   // Plan like his posts: buy above today's high, stop at the low of the day or 2%
   const trigger = H[k] * 1.001;
   const lodRisk = (trigger - L[k]) / trigger * 100;
-  const sl = lodRisk <= cfg.maxRisk ? L[k] : trigger * 0.98;
-  const stopType = lodRisk <= cfg.maxRisk ? "LOD" : "2%";
+  const lo3 = Math.min(L[k], L[k - 1], L[k - 2]);
+  const sl = lodRisk <= cfg.maxRisk ? L[k] : lo3 * 0.995;              // structural: day low, else the 3-day low
+  const stopType = lodRisk <= cfg.maxRisk ? "LOD" : "3-day low";
   const risk = (trigger - sl) / trigger * 100;
   const ib = H[k] < H[k - 1] && L[k] > L[k - 1];
   let rs = null;
@@ -1514,7 +1517,7 @@ function analyseQulla(c, cfg) {
       // entry = break of the base high; Kris's stop = low of the entry day, capped at about 1 ADR
       const trigger = breakout ? close : line * 1.001;
       const lodToday = L[k];
-      const sl = breakout ? Math.max(lodToday, trigger * (1 - adr / 100)) : Math.max(trigger * (1 - adr / 100), Math.min(L[k], L[k - 1]));
+      const sl = breakout ? lodToday : Math.min(L[k], L[k - 1]);         // structural: entry-day low / 2-day low (no ADR cap)
       const risk = (trigger - sl) / trigger * 100;
       const nearTxt = weak.length ? weak.map(x => QULLA_SHORT[x]).join(", ") : null;
       out.push({
@@ -1665,22 +1668,22 @@ function analyseUndercut(c, cfg) {
   const ext = (close / top - 1) * 100;
   const ucP = status === "base" ? 0 : ucPct;
   let entry, sl, label;
-  if (status === "base") { entry = sup * 1.002; sl = sup * 0.95; label = "Base at the top — watch for an undercut of the low and a snap-back"; }
+  if (status === "base") { entry = null; sl = null; label = "Base at the top — no trade yet: wait for an undercut of the low and a snap-back"; }
   else if (status === "watch") { entry = sup * 1.002; sl = L[u]; label = "Undercut and turning up: buy as it closes back above the range low"; }
   else if (status === "reclaim") { entry = close; sl = L[u]; label = "Reclaimed the range low today"; }
   else if (status === "inrange") { entry = top * 1.002; sl = L[u]; label = "Back in the range: next entry above the top"; }
-  else { entry = Math.max(close, top); sl = top * 0.985; label = ext > 6 ? "Broke out — extended, wait for a pullback" : "Broke out above the range"; }
-  const risk = (entry - sl) / entry * 100;
+  else { entry = Math.max(close, top); sl = L[u]; label = ext > 6 ? "Broke out — extended, wait for a pullback" : "Broke out above the range"; }
+  const risk = entry ? (entry - sl) / entry * 100 : null;
   const tags = [{ base: "Base at top", watch: "Watch: undercut", reclaim: "Reclaim today", inrange: "Reclaimed", breakout: ext > 6 ? "Breakout (extended)" : "Breakout" }[status],
     ...(status === "base" ? [`${((close / sup - 1) * 100).toFixed(1)}% above the low`] : [`Undercut ${ucP.toFixed(1)}%`]),
     `${Math.round(R / 5)}w base, ${((top / sup - 1) * 100).toFixed(0)}% deep`, `${tests} tests of the low, ${b.tops} of the top`,
     ...(rVol !== null && rVol >= 1.3 ? [`Reclaim vol ${rVol.toFixed(1)}×`] : []), `Run-up ${runUp.toFixed(0)}%`];
   return {
     fails: [], mode: "undercut", status, label, close, date: ymd(c[k].date), top, sup, ucLow: status === "base" ? null : L[u], ucDate: status === "base" ? null : ymd(c[u].date),
-    reclaimDate: r >= 0 ? ymd(c[r].date) : null, entry, sl, risk: Math.round(risk * 10) / 10,
+    reclaimDate: r >= 0 ? ymd(c[r].date) : null, entry, sl, risk: risk === null ? null : Math.round(risk * 10) / 10, stopType: entry ? "Undercut low" : null,
     ucPct: Math.round(ucP * 10) / 10, weeks: Math.round(R / 5), depth: Math.round((top / sup - 1) * 1000) / 10, tests,
     runUp: Math.round(runUp), rVol: rVol === null ? null : Math.round(rVol * 10) / 10, ext: Math.round(ext * 10) / 10,
-    dist: Math.round((entry - close) / entry * 1000) / 10, turn: Math.round(turn * 10) / 10, tags,
+    dist: entry ? Math.round((entry - close) / entry * 1000) / 10 : null, turn: Math.round(turn * 10) / 10, tags,
   };
 }
 
@@ -1815,7 +1818,7 @@ function analyseStart(c, cfg) {
     score = Math.round(Math.min(100, score));
     const trigger = H[k] * 1.001;
     const openLo = C[k] * 0.99, openHi = C[k] * 1.03;
-    const slEst = C[k] * 0.98;                                      // a strong start rarely goes >2% under its open
+    const slEst = L[k] * 0.995;                                     // structural: just under today's low (no fixed 2%)
     const risk = (trigger - slEst) / trigger * 100;
     const tags = [`Watch · ${score}`, ...(inside ? ["Inside day"] : body <= 0.35 * rng ? ["Doji / small"] : []), ...(Math.abs(e21d) <= 3 ? ["At 21 EMA"] : []),
       ...(volDry <= 0.7 ? ["Volume dry"] : []), ...(recent ? ["Strong start <2 wks ago"] : history.length ? [`${history.length} past ▲`] : []),
@@ -3760,9 +3763,11 @@ async function showVcpAt(sym, n, force) {
     mark = { lines: [{ price: r.line, label: "Breakout line", color: "rgb(26,77,179)" }, { price: r.trigger, label: "Buy above", color: "rgb(18,140,51)" }, { price: r.sl, label: "Stop", color: "rgb(217,26,26)" }] };
   } else if (r.mode === "undercut") {
     add("Status", r.label, r.status === "reclaim" || r.status === "breakout" ? "up" : "");
-    add(r.status === "watch" ? "Buy above" : r.status === "inrange" ? "Next entry above" : "Entry", `\u20B9${r.entry.toFixed(2)}`, "up");
-    add("Stop", `\u20B9${r.sl.toFixed(2)} (${r.status === "breakout" ? "under the range top" : "under the undercut low"})`);
-    add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 8 ? "down" : "");
+    if (r.entry) {
+      add(r.status === "watch" ? "Buy above" : r.status === "inrange" ? "Next entry above" : "Entry", `\u20B9${r.entry.toFixed(2)}`, "up");
+      add("Stop", `\u20B9${r.sl.toFixed(2)} (under the undercut low)`);
+      add("Risk", `${r.risk.toFixed(1)}%`, r.risk > 8 ? "down" : "");
+    } else add("Plan", "No trade yet: wait for a flush under the range low and a close back above it (watch \u20B9" + r.sup.toFixed(2) + ")");
     add("Range", `\u20B9${r.sup.toFixed(2)} \u2013 \u20B9${r.top.toFixed(2)} \u00B7 ${r.weeks} weeks, ${r.depth}% deep`);
     if (r.ucDate) add("Undercut", `${fmtD(r.ucDate)} \u00B7 low \u20B9${r.ucLow.toFixed(2)} (${r.ucPct}% under)`);
     if (r.reclaimDate) add("Reclaimed", `${fmtD(r.reclaimDate)}${r.rVol !== null ? ` \u00B7 volume ${r.rVol}\u00D7` : ""}`, r.rVol >= 1.3 ? "up" : "");
@@ -3774,11 +3779,11 @@ async function showVcpAt(sym, n, force) {
       : r.status === "watch"
       ? "It has dipped under the range low (stops run). Entry 1 comes only if it closes back above the range low; if it keeps falling or the undercut low breaks, skip."
       : r.status === "breakout"
-      ? "Entry 2: through the range top. Best on a hold or small pullback to the top line, with the stop just under it. Skip if extended."
+      ? "Entry 2: through the range top. Best on a hold or small pullback to the top line; the structural stop is under the undercut low. Skip if extended."
       : "Entry 1: the shakeout failed and price is back in the range. Stop under the undercut low; add above the range top (entry 2).";
     mark = { triDates: r.reclaimDate ? [r.reclaimDate] : [], triMain: r.reclaimDate, lines: [
       { price: r.top, label: "Range top", color: "rgb(234,88,12)" }, { price: r.sup, label: "Range low", color: "rgb(120,123,134)" },
-      { price: r.sl, label: "Stop", color: "rgb(217,26,26)" }] };
+      ...(r.sl ? [{ price: r.sl, label: "Stop", color: "rgb(217,26,26)" }] : [])] };
   } else if (r.mode === "start") {
     if (r.ready) {
       add("Watch score", `${r.score} / 100`, r.score >= 60 ? "up" : "");
@@ -4816,9 +4821,9 @@ function scanRowEl(r) {
     row.querySelector("b").textContent = r.symbol;
     const tg = row.querySelector(".itags");
     r.tags.forEach((t, i) => { const sp = document.createElement("span"); sp.className = "tag" + (i === 0 ? (r.status === "reclaim" ? " ib" : r.status === "watch" ? " pd" : r.ext > 6 ? " miss" : "") : t.startsWith("Below") ? " miss" : ""); sp.textContent = t; tg.appendChild(sp); });
-    row.querySelector(".ilev").textContent = `${r.status === "base" ? "Watch the low" : r.status === "watch" ? "Buy above" : r.status === "inrange" ? "Next: above" : "Entry"} \u20B9${r.entry.toFixed(2)} \u00B7 stop \u20B9${r.sl.toFixed(2)} \u00B7 risk ${r.risk.toFixed(1)}% \u00B7 range \u20B9${r.sup.toFixed(1)}\u2013${r.top.toFixed(1)}`;
+    row.querySelector(".ilev").textContent = `${r.status === "base" ? `Watch the low \u20B9${r.sup.toFixed(2)} \u00B7 no trade yet` : `${r.status === "watch" ? "Buy above" : r.status === "inrange" ? "Next: above" : "Entry"} \u20B9${r.entry.toFixed(2)} \u00B7 stop \u20B9${r.sl.toFixed(2)} \u00B7 risk ${r.risk.toFixed(1)}%`} \u00B7 range \u20B9${r.sup.toFixed(1)}\u2013${r.top.toFixed(1)}`;
     const dd = row.querySelector(".vdist");
-    dd.textContent = r.status === "breakout" ? `${r.ext >= 0 ? "+" : ""}${r.ext.toFixed(1)}% over top` : r.status === "reclaim" ? "Today" : `${Math.abs(r.dist).toFixed(1)}% to entry`;
+    dd.textContent = r.status === "breakout" ? `${r.ext >= 0 ? "+" : ""}${r.ext.toFixed(1)}% over top` : r.status === "reclaim" ? "Today" : r.dist == null ? "Wait" : `${Math.abs(r.dist).toFixed(1)}% to entry`;
     if (r.status === "reclaim" || r.status === "breakout") dd.classList.add("up");
     return row;
   }
@@ -5126,7 +5131,7 @@ function scanItem(r) {
           : r.mode === "tight"
           ? `Match ${r.score}% \u00B7 ${r.status === "breakout" ? "Volume breakout" : "Tight near highs"}: ${r.status === "ready" ? "buy above" : "entry"} \u20B9${r.trigger.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)}, line \u20B9${r.line.toFixed(2)}, ${r.days || ""}tight ${r.tightPct}%`
           : r.mode === "undercut"
-          ? `${({ base: "Base at top (no undercut yet)", watch: "Undercut, turning up", reclaim: "Reclaim today", inrange: "Reclaimed", breakout: "Breakout" })[r.status]}: ${r.status === "base" ? "watch low" : "entry"} \u20B9${r.entry.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)}, range \u20B9${r.sup.toFixed(1)}-${r.top.toFixed(1)}${r.ucPct ? `, undercut ${r.ucPct}%` : ""}`
+          ? `${({ base: "Base at top (no undercut yet)", watch: "Undercut, turning up", reclaim: "Reclaim today", inrange: "Reclaimed", breakout: "Breakout" })[r.status]}: ${r.status === "base" ? `watch low \u20B9${r.sup.toFixed(2)}, no trade yet` : `entry \u20B9${r.entry.toFixed(2)}, stop \u20B9${r.sl.toFixed(2)}`}, range \u20B9${r.sup.toFixed(1)}-${r.top.toFixed(1)}${r.ucPct ? `, undercut ${r.ucPct}%` : ""}`
           : r.mode === "start"
           ? (r.ready ? `Manas watch ${r.score}: tomorrow open \u20B9${r.openLo.toFixed(1)}-${r.openHi.toFixed(1)}, buy above \u20B9${r.trigger.toFixed(2)}, stop day's low` : `Manas entry ${fmtD(r.entryDate)}: \u20B9${r.trigger.toFixed(2)}, stop LOD \u20B9${r.sl.toFixed(2)} (${r.risk}%)`)
           : r.mode === "canslim"
@@ -5763,7 +5768,9 @@ function renderTurns() {
 }
 /* RS improving this week: relative strength vs the Nifty 500 better this week than last week, and the RS rating up */
 function rsImproving(minUp, minRs) {
-  return ledgerStocks(e => e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= minUp && e.rs >= minRs && e.t >= 1);
+  // RS improving: 10-session relative line vs the 10 before, RS rating up vs 10 sessions ago (falls back to the old weekly fields)
+  return ledgerStocks(e => e.x10 != null && e.rs10 != null ? e.x10 > 0 && e.x10 > e.x10p && e.rs - e.rs10 >= minUp && e.rs >= minRs && e.t >= 1
+    : e.x5 != null && e.rsw != null && e.x5 > 0 && e.x5 > e.x5p && e.rs - e.rsw >= minUp && e.rs >= minRs && e.t >= 1);
 }
 function renderRsUp() {
   const box = $("rsuList"); if (!box) return; box.innerHTML = "";
@@ -5773,9 +5780,9 @@ function renderRsUp() {
   for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
   const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   $("rsuNote").textContent = `${fmtD(STOCKS.d)} \u00B7 ${arr.length} stocks in ${groups.length} industries: beat the Nifty 500 this week, by more than last week, and RS rating up ${up}+ points (now ${min}+). Grouped by industry, most names first. Tap a stock for its chart.`;
-  const fmt = e => `RS ${e.rs} (+${e.rs - e.rsw}) \u00B7 ${e.x5 >= 0 ? "+" : ""}${e.x5}% vs N500`;
+  const fmt = e => { const w = e.rs10 ?? e.rsw, x = e.x10 ?? e.x5; return `RS ${e.rs} (+${e.rs - w}) \u00B7 ${x >= 0 ? "+" : ""}${x}% vs N500`; };
   groups.forEach(([name, list]) => {
-    list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
+    list.sort((a, b) => (b[1].rs - (b[1].rs10 ?? b[1].rsw)) - (a[1].rs - (a[1].rs10 ?? a[1].rsw)));
     const h = document.createElement("div"); h.className = "rsuHead";
     const b = document.createElement("b"); b.textContent = name; const sm = document.createElement("small"); sm.textContent = ` ${list.length} stock${list.length > 1 ? "s" : ""}`;
     h.append(b, sm); box.appendChild(h);

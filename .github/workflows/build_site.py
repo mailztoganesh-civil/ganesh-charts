@@ -9,7 +9,7 @@ import html, json, os, sys, datetime as dt
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SITE = "https://ganeshcharts.com"
-VER = "10"
+VER = "11"
 MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 # scanner modes shown on the site (must match SCANS in market.js)
 SCAN_KEYS = ["ep", "bottom", "kell", "qulla", "tight", "vcp", "manas", "start", "startlive", "flag", "base", "india", "undercut", "smc", "rvol", "canslim"]
@@ -264,6 +264,30 @@ def main():
     css = tpl[tpl.index("<style>") + 7:tpl.index("</style>")]
     mt = open(os.path.join(ROOT, "site", "methodology.template.html"), encoding="utf-8").read()
     mrep = {k: val for k, val in v.items() if isinstance(val, str)}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import method_parts as MP
+    Bj, STj, SCj = load("data/breadth.json"), load("data/stocks.json"), load("data/scans.json")
+    stc = STj.get("cfg") or {"rs_min_turnover_cr": 1, "rs_min_price": 10, "rs_min_sessions": 240, "rs_improve_sessions": 5}
+    co = Bj.get("basis") == "companies"
+    Qj = {}
+    try:
+        Qj = load("data/quality.json")
+    except Exception:
+        pass
+    mrep.update({
+        "restated": fmt_date(Bj["restated"]) if Bj.get("restated") else "the next breadth update",
+        "breadthBasis": "" if co else "<b>Tonight's file is still on the old basis (ETFs included); it switches with the next breadth update.</b>",
+        "distDays": html.escape(Bj.get("distribution_days", "arrives with the next breadth update")),
+        "rsTurn": f"{stc['rs_min_turnover_cr']:g}", "rsPrice": f"{stc['rs_min_price']:g}", "rsSessions": str(stc["rs_min_sessions"]), "rsImp": str(stc["rs_improve_sessions"]),
+        "nRsNew": n_in(STj.get("rsNewUniverse", 0)),
+        "tradedDef": "NSE-listed companies with a price and volume on the day (ETFs, index funds, REITs / InvITs left out) — all market breadth (Step 1)." if co else "Stocks and ETFs with a price and volume on the day — all market breadth (Step 1).",
+        "hlNote": (f"Fresh-high counts and the lists they open now use the same companies, so tonight's {v['h1m']} fresh 1-month highs open {v['h1mList']} companies (any gap is companies that traded in the last 5 sessions but not today)." if co
+                   else f"That is why, for example, tonight's count of <b>{v['h1m']}</b> fresh 1-month highs (stocks and ETFs) opens a list of <b>{v['h1mList']}</b> companies — the difference is ETFs and index funds."),
+        "classCounts": html.escape(json.dumps(Bj.get("classes") or Qj.get("classes") or "arrives with the next breadth update")),
+        "caCount": str(len((Qj or {}).get("corporateActionBreaks") or {})),
+        "setupsHtml": MP.setups_html(ROOT), "scannerDefs": MP.scanner_defs(SCj), "validationHtml": MP.validation_html(ROOT),
+        "gradingHtml": MP.grading_html(ROOT), "qualityHtml": MP.quality_html(ROOT, SCj),
+    })
     mrep.update({"css": css, "ogImage": og, "glossaryHtml": "\n".join(f"  <dt id=\"g-{re.sub(r'[^a-z0-9]+', '-', k.lower()).strip('-')}\">{html.escape(t)}</dt><dd>{html.escape(x)}</dd>" for k, (t, x) in gl.items())})
     for k, val in mrep.items():
         mt = mt.replace("{{" + k + "}}", val)

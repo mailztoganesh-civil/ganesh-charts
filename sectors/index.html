@@ -276,6 +276,38 @@
     .ctl input, .ctl select { min-height: 40px; } .small, .uni { font-size: 13px; } .chips { grid-template-columns: 1fr; }
     table.st td { padding: 8px 4px; } .heat { grid-template-columns: repeat(10, 1fr); gap: 4px; } .irow { min-height: 48px; } }
   .vdelta { font-size: 11.5px; color: var(--sec); display: block; }
+  /* Step 4 shortlist */
+  .slcount { font-size: 13.5px; margin: 6px 0 8px; } .slcount b { color: var(--ink); }
+  .slctl { font-size: 13px; color: var(--sec); margin-bottom: 6px; } .slctl input { width: 18px; height: 18px; vertical-align: -3px; }
+  table.st2 { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.st2 th { text-align: right; color: var(--sec); font-weight: 600; font-size: 11px; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--card); }
+  table.st2 td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+  table.st2 th:first-child, table.st2 td:first-child, table.st2 th:nth-child(2), table.st2 td:nth-child(2) { text-align: left; }
+  table.st2 td:nth-child(2) { position: sticky; left: 0; background: var(--card); white-space: normal; min-width: 150px; max-width: 220px; }
+  table.st2 td a { font-weight: 700; color: var(--ink); text-decoration: none; }
+  table.st2 .badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  table.st2 .bdg { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--tint); border: 1px solid var(--line); color: var(--sec); font-weight: 600; }
+  table.st2 .bdg.src { border-color: var(--gold); color: var(--accent); }
+  table.st2 .st-w { color: var(--sec); } table.st2 .st-t { color: var(--teal); font-weight: 700; }
+  table.st2 .ev { color: var(--clay); font-size: 11px; display: block; white-space: normal; }
+  table.st2:not(.all) .x2 { display: none; }
+  /* phones: each setup becomes a compact card instead of a wide table */
+  @media (max-width: 640px) {
+    .twrap.sl { overflow: visible; }
+    table.st2 thead { display: none; }
+    table.st2, table.st2 tbody, table.st2 tr { display: block; width: 100%; }
+    table.st2 tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+    table.st2 td { display: inline-block; border: 0; padding: 3px 12px 3px 0; text-align: left; font-size: 13.5px; }
+    table.st2 td::before { content: attr(data-l); display: block; color: var(--sec); font-size: 10.5px; font-weight: 600; }
+    table.st2 td:first-child { display: none; }
+    table.st2 td:nth-child(2) { display: block; position: static; max-width: none; min-width: 0; padding-bottom: 4px; }
+    table.st2 td:nth-child(2)::before, table.st2 td:nth-child(3)::before { display: none; }
+    table.st2 td:nth-child(3) { display: block; padding-bottom: 2px; }
+    table.st2 td .co { display: inline; margin-left: 4px; }
+  }
+  .grp { margin-top: 12px; } .grp > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+  .grp p { font-size: 13px; color: var(--sec); margin: 4px 0 8px; }
+  .gate { font-size: 12.5px; color: var(--sec); margin: 6px 0 0; }
 </style>
 </head>
 <body>
@@ -438,6 +470,13 @@
     </section>
   </div>
 
+  <section class="card" id="newrs">
+    <h3>New listings with leadership</h3>
+    <p class="small" id="newNote"><span class="sk l"></span></p>
+    <div class="chips" id="newChips"></div>
+    <p class="uni">companies with 3–12 months of trading history — too young for the main RS rating, so they get their own ranking.</p>
+  </section>
+
   <section class="card" id="rsu">
     <h3>RS improving this week</h3>
     <div class="ctl">
@@ -456,8 +495,18 @@
   <div class="panehead"><span class="pstep">Step 4 of 4</span><h2 class="pq">What is set up for tomorrow?</h2><p class="pverdict" id="v_setups">16 scanners run on the 3,157 NSE symbols with price data on 24 Dec 2026: <b>37</b> episodic pivots, <b>25</b> bottoms, <b>79</b> first bases after the turn, <b>57</b> Qullamaggie setups, <b>146</b> tight near highs and more. In a weak market, take only the best.</p>
     <p class="disc"><b>For learning only — not buy or sell advice.</b> A trigger is the price where a setup would be confirmed; check every chart and size the risk yourself.</p></div>
 
+  <section class="card" id="shortlist">
+    <h3>Tonight's shortlist</h3>
+    <p class="small" id="slRules"><span class="sk l"></span></p>
+    <p class="slcount" id="slCounts"></p>
+    <div class="slctl"><label><input type="checkbox" id="slAll"> Show every column</label></div>
+    <div class="twrap sl"><table class="st2" id="slTable"><tbody><tr><td><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></td></tr></tbody></table></div>
+    <div id="slGroups"></div>
+    <p class="uni" id="uniGate">Companies only, after the tradability gate.</p>
+  </section>
+
   <section class="card" id="scans">
-    <h3>Tonight's scans</h3>
+    <h3>All scanners</h3>
     <p class="small" id="scanNote"><span class="sk l"></span></p>
     <div class="scans" id="scanGrid"><span class="sk c"></span><span class="sk c"></span><span class="sk c"></span></div>
     <p class="uni" id="uniScan">Every symbol in the NSE list that had price data on the day.</p>
@@ -504,7 +553,7 @@
 <div class="wrap fbase"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice. Stock links marked ↗ open TradingView in a new tab (members: your own charts).</span></div>
 </footer>
 <div id="tip" role="tooltip" hidden></div>
-<script id="glossData" type="application/json">{"breadth score": ["Breadth score (0–100)", "Half from the share of stocks above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed."], "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."], "Monthly thrust": ["Monthly thrust", "Stocks up 25%+ in the last 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad; negative = most big moves are down."], "Up / down 4.5%": ["Up / down 4.5%", "How many stocks rose (fell) 4.5% or more in a single day — a quick read of buying versus selling pressure."], "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."], "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."], "Purple dot": ["Purple dot", "A strong up day on unusually heavy volume (high relative volume) that closes above a recent base. On charts it is drawn as a purple dot; here it is written out."], "Watch": ["Watch · score", "Manas Arora 'strong start' watchlist score, 0–100: a tight, quiet last few days, near the 21-day EMA and the high, on drying volume, from a stock that has made strong starts before. Higher = better candidate for the next session."], "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."], "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."], "Qullamaggie": ["Qullamaggie", "Kristjan Kullamägi's swing setups: a big prior move, then a tight, orderly base above rising short-term averages; the trigger is the break of the base high."], "Manas": ["Manas Arora setups", "Momentum leaders: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal confirmation. The watchlist lists strong-start candidates for the next session; 'entries' are strong starts from the last 3 days."], "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."], "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."], "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."], "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."], "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."], "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."], "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."], "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."], "Trigger": ["Trigger", "The price at which a setup would be confirmed — usually the base or pivot high. It is not a recommendation to buy."], "Risk": ["Risk", "Distance from the trigger down to the scanner's own stop, in %. Smaller = a tighter setup."], "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."], "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."]}</script>
-<script src="/market.js?v=10" defer></script>
+<script id="glossData" type="application/json">{"breadth score": ["Breadth score (0–100)", "Companies only. Half from the share above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed. The 40 / 60 cut-offs are not yet validated (see the methodology page)."], "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."], "Monthly thrust": ["Monthly thrust", "Companies up 25%+ in the last 20 sessions minus companies down 25%+, as a % of companies that traded (raw counts alongside). Strongly positive = momentum is broad."], "Up / down 4.5%": ["Up / down 4.5%", "Share (and number) of companies that rose / fell 4.5% or more in a single day — a quick read of buying versus selling pressure."], "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."], "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."], "Purple dot": ["Purple dot", "A green candle up 5%+ on volume at least 2× its 50-day average, closing in the top half of its range and above the high of the previous 20 sessions (a base no deeper than 25%), with close > 21 EMA > 50 EMA. On member-app charts the dot marks any big up day on heavy volume; the scanner adds the base and trend conditions."], "Watch": ["Watch · score", "Strong-start watchlist score, 0–100 (house rules from marked Manas Arora entries): 3-day range vs ADR, volume dry-up, distance to the 21 EMA, inside / small candle, distance from the high, past strong starts."], "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."], "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."], "Qullamaggie": ["Qullamaggie-style base", "Our reading of Kristjan Kullamägi's setup: a 30%+ prior move, ADR 4%+, above a rising 20-day and the 50-day, then a 10–40 session base no deeper than 25% with higher lows near its high. Trigger = base high; stop = entry-day low."], "Manas": ["Manas-style momentum (house rules)", "Our reading of Manas Arora's momentum setups: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal after a 20% fall. The strong-start watchlist and entries come from 33 of his marked entries."], "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."], "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."], "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."], "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."], "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."], "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."], "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."], "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."], "Trigger": ["Trigger", "The price at which a setup would be confirmed — the pivot plus a 0.1% buffer. A setup counts as triggered only when a session CLOSES at or above it. It is not a recommendation to buy."], "Risk": ["Risk", "Distance from the trigger down to the scanner's own structural stop (flag low, base low, EP-day low …), in %. Setups above 8% or above 1× the stock's ADR are 'study only'."], "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."], "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."], "ADR": ["ADR · average daily range", "The average of (high ÷ low − 1) over the last 20 sessions, in %. A stop wider than 1× ADR is usually too wide for a swing entry."]}</script>
+<script src="/market.js?v=11" defer></script>
 </body>
 </html>

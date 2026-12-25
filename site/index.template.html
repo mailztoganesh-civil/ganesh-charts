@@ -276,6 +276,38 @@
     .ctl input, .ctl select { min-height: 40px; } .small, .uni { font-size: 13px; } .chips { grid-template-columns: 1fr; }
     table.st td { padding: 8px 4px; } .heat { grid-template-columns: repeat(10, 1fr); gap: 4px; } .irow { min-height: 48px; } }
   .vdelta { font-size: 11.5px; color: var(--sec); display: block; }
+  /* Step 4 shortlist */
+  .slcount { font-size: 13.5px; margin: 6px 0 8px; } .slcount b { color: var(--ink); }
+  .slctl { font-size: 13px; color: var(--sec); margin-bottom: 6px; } .slctl input { width: 18px; height: 18px; vertical-align: -3px; }
+  table.st2 { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.st2 th { text-align: right; color: var(--sec); font-weight: 600; font-size: 11px; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--card); }
+  table.st2 td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+  table.st2 th:first-child, table.st2 td:first-child, table.st2 th:nth-child(2), table.st2 td:nth-child(2) { text-align: left; }
+  table.st2 td:nth-child(2) { position: sticky; left: 0; background: var(--card); white-space: normal; min-width: 150px; max-width: 220px; }
+  table.st2 td a { font-weight: 700; color: var(--ink); text-decoration: none; }
+  table.st2 .badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+  table.st2 .bdg { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--tint); border: 1px solid var(--line); color: var(--sec); font-weight: 600; }
+  table.st2 .bdg.src { border-color: var(--gold); color: var(--accent); }
+  table.st2 .st-w { color: var(--sec); } table.st2 .st-t { color: var(--teal); font-weight: 700; }
+  table.st2 .ev { color: var(--clay); font-size: 11px; display: block; white-space: normal; }
+  table.st2:not(.all) .x2 { display: none; }
+  /* phones: each setup becomes a compact card instead of a wide table */
+  @media (max-width: 640px) {
+    .twrap.sl { overflow: visible; }
+    table.st2 thead { display: none; }
+    table.st2, table.st2 tbody, table.st2 tr { display: block; width: 100%; }
+    table.st2 tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+    table.st2 td { display: inline-block; border: 0; padding: 3px 12px 3px 0; text-align: left; font-size: 13.5px; }
+    table.st2 td::before { content: attr(data-l); display: block; color: var(--sec); font-size: 10.5px; font-weight: 600; }
+    table.st2 td:first-child { display: none; }
+    table.st2 td:nth-child(2) { display: block; position: static; max-width: none; min-width: 0; padding-bottom: 4px; }
+    table.st2 td:nth-child(2)::before, table.st2 td:nth-child(3)::before { display: none; }
+    table.st2 td:nth-child(3) { display: block; padding-bottom: 2px; }
+    table.st2 td .co { display: inline; margin-left: 4px; }
+  }
+  .grp { margin-top: 12px; } .grp > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+  .grp p { font-size: 13px; color: var(--sec); margin: 4px 0 8px; }
+  .gate { font-size: 12.5px; color: var(--sec); margin: 6px 0 0; }
 </style>
 </head>
 <body>
@@ -438,6 +470,13 @@
     </section>
   </div>
 
+  <section class="card" id="newrs">
+    <h3>New listings with leadership</h3>
+    <p class="small" id="newNote"><span class="sk l"></span></p>
+    <div class="chips" id="newChips"></div>
+    <p class="uni">companies with 3–12 months of trading history — too young for the main RS rating, so they get their own ranking.</p>
+  </section>
+
   <section class="card" id="rsu">
     <h3>RS improving this week</h3>
     <div class="ctl">
@@ -456,8 +495,18 @@
   <div class="panehead"><span class="pstep">Step 4 of 4</span><h2 class="pq">What is set up for tomorrow?</h2><p class="pverdict" id="v_setups">{{v_setups}}</p>
     <p class="disc"><b>For learning only — not buy or sell advice.</b> A trigger is the price where a setup would be confirmed; check every chart and size the risk yourself.</p></div>
 
+  <section class="card" id="shortlist">
+    <h3>Tonight's shortlist</h3>
+    <p class="small" id="slRules"><span class="sk l"></span></p>
+    <p class="slcount" id="slCounts"></p>
+    <div class="slctl"><label><input type="checkbox" id="slAll"> Show every column</label></div>
+    <div class="twrap sl"><table class="st2" id="slTable"><tbody><tr><td><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></td></tr></tbody></table></div>
+    <div id="slGroups"></div>
+    <p class="uni" id="uniGate">Companies only, after the tradability gate.</p>
+  </section>
+
   <section class="card" id="scans">
-    <h3>Tonight's scans</h3>
+    <h3>All scanners</h3>
     <p class="small" id="scanNote"><span class="sk l"></span></p>
     <div class="scans" id="scanGrid"><span class="sk c"></span><span class="sk c"></span><span class="sk c"></span></div>
     <p class="uni" id="uniScan">Every symbol in the NSE list that had price data on the day.</p>

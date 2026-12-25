@@ -1,7 +1,7 @@
 {
  "breadth score": [
   "Breadth score (0–100)",
-  "Half from the share of stocks above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed."
+  "Companies only. Half from the share above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed. The 40 / 60 cut-offs are not yet validated (see the methodology page)."
  ],
  "RS": [
   "RS rating (1–99)",
@@ -9,11 +9,11 @@
  ],
  "Monthly thrust": [
   "Monthly thrust",
-  "Stocks up 25%+ in the last 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad; negative = most big moves are down."
+  "Companies up 25%+ in the last 20 sessions minus companies down 25%+, as a % of companies that traded (raw counts alongside). Strongly positive = momentum is broad."
  ],
  "Up / down 4.5%": [
   "Up / down 4.5%",
-  "How many stocks rose (fell) 4.5% or more in a single day — a quick read of buying versus selling pressure."
+  "Share (and number) of companies that rose / fell 4.5% or more in a single day — a quick read of buying versus selling pressure."
  ],
  "IB": [
   "IB · inside bar",
@@ -25,11 +25,11 @@
  ],
  "Purple dot": [
   "Purple dot",
-  "A strong up day on unusually heavy volume (high relative volume) that closes above a recent base. On charts it is drawn as a purple dot; here it is written out."
+  "A green candle up 5%+ on volume at least 2× its 50-day average, closing in the top half of its range and above the high of the previous 20 sessions (a base no deeper than 25%), with close > 21 EMA > 50 EMA. On member-app charts the dot marks any big up day on heavy volume; the scanner adds the base and trend conditions."
  ],
  "Watch": [
   "Watch · score",
-  "Manas Arora 'strong start' watchlist score, 0–100: a tight, quiet last few days, near the 21-day EMA and the high, on drying volume, from a stock that has made strong starts before. Higher = better candidate for the next session."
+  "Strong-start watchlist score, 0–100 (house rules from marked Manas Arora entries): 3-day range vs ADR, volume dry-up, distance to the 21 EMA, inside / small candle, distance from the high, past strong starts."
  ],
  "Smart Money": [
   "Smart Money (CHoCH + gap)",
@@ -40,12 +40,12 @@
   "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."
  ],
  "Qullamaggie": [
-  "Qullamaggie",
-  "Kristjan Kullamägi's swing setups: a big prior move, then a tight, orderly base above rising short-term averages; the trigger is the break of the base high."
+  "Qullamaggie-style base",
+  "Our reading of Kristjan Kullamägi's setup: a 30%+ prior move, ADR 4%+, above a rising 20-day and the 50-day, then a 10–40 session base no deeper than 25% with higher lows near its high. Trigger = base high; stop = entry-day low."
  ],
  "Manas": [
-  "Manas Arora setups",
-  "Momentum leaders: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal confirmation. The watchlist lists strong-start candidates for the next session; 'entries' are strong starts from the last 3 days."
+  "Manas-style momentum (house rules)",
+  "Our reading of Manas Arora's momentum setups: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal after a 20% fall. The strong-start watchlist and entries come from 33 of his marked entries."
  ],
  "Episodic pivot": [
   "Episodic pivot (EP)",
@@ -81,11 +81,11 @@
  ],
  "Trigger": [
   "Trigger",
-  "The price at which a setup would be confirmed — usually the base or pivot high. It is not a recommendation to buy."
+  "The price at which a setup would be confirmed — the pivot plus a 0.1% buffer. A setup counts as triggered only when a session CLOSES at or above it. It is not a recommendation to buy."
  ],
  "Risk": [
   "Risk",
-  "Distance from the trigger down to the scanner's own stop, in %. Smaller = a tighter setup."
+  "Distance from the trigger down to the scanner's own structural stop (flag low, base low, EP-day low …), in %. Setups above 8% or above 1× the stock's ADR are 'study only'."
  ],
  "India": [
   "India momentum",
@@ -94,5 +94,9 @@
  "Bases": [
   "Bases (cup / flat)",
   "Classic consolidation shapes near the pivot: a rounded cup or a flat base."
+ ],
+ "ADR": [
+  "ADR · average daily range",
+  "The average of (high ÷ low − 1) over the last 20 sessions, in %. A stop wider than 1× ADR is usually too wide for a swing entry."
  ]
 }
