@@ -1,0 +1,10 @@
+{
+  "_note": "Fill in your links, then the site rebuilds itself (or run .github/workflows/build_site.py). Leave a YOUR_\u2026 value to show 'coming soon'.",
+  "contact": {
+    "telegram": "YOUR_TELEGRAM_URL",
+    "whatsapp": "YOUR_WHATSAPP_CHANNEL_URL",
+    "email": "YOUR_EMAIL_ADDRESS",
+    "x": "YOUR_X_PROFILE_URL",
+    "youtube": "YOUR_YOUTUBE_CHANNEL_URL"
+  }
+}
