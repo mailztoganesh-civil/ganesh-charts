@@ -2,7 +2,7 @@
  * App files: network first (so updates always arrive), cache as offline fallback.
  * Libraries from cdnjs: cache first. Stock data: never cached here.
  */
-const CACHE = "ganesh-charts-v86";
+const CACHE = "ganesh-charts-v87";
 const APP = ["./app.html", "./app.js", "./symbols.js", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -25,6 +25,9 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // the public website (/, /market/ …, market.js, names.json) is never served from this cache — only the member app is
+  if (e.request.mode === "navigate" && !/\/app\.html$/.test(url.pathname)) return;
+  if (/\/(market\.js|names\.json|og\.png|sitemap\.xml)$/.test(url.pathname) || /^\/(market|sectors|stocks|setups|methodology)\//.test(url.pathname)) return;
   e.respondWith(fetch(e.request, { cache: "no-cache" }).then(res => {
     const copy = res.clone();
     caches.open(CACHE).then(c => c.put(e.request, copy));
