@@ -394,7 +394,7 @@ function analyseCanslim(c, cfg, niftyMap) {
   else if (dist > 5) status = "Extended";
   else status = "Near pivot";
   const buyPoint = Math.max(pivot, close > pivot ? close : pivot);
-  let lo10 = Infinity; for (let j = Math.max(0, k - 9); j <= k; j++) lo10 = Math.min(lo10, L[j]);
+  let lo10 = Infinity; for (let j = Math.max(0, k - 9); j <= k; j++) lo10 = Math.min(lo10, c[j].low);
   const stop = (base ? base.stopRef : lo10) * 0.995;                    // structural: base low (or 10-day low), no fixed-% floor
   const stopType = base ? "Base low" : "10-day low";
   let rsNifty = null, rsLineHigh = null;
