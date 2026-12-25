@@ -11,7 +11,8 @@ for n in range(800):
     p, c, h, l, v = 100.0, [], [], [], []
     drift = random.uniform(-0.002, 0.006); vol = random.uniform(0.005, 0.03)
     for k in range(L):
-        if k > L - 25 and random.random() < 0.8: p *= 1 + random.uniform(-0.004, 0.004)
+        if L - 70 <= k < L - 50: p *= 1 - random.uniform(0.003, 0.012)
+        elif k >= L - 50: p *= 1 + random.uniform(-1, 1) * vol * max(0.1, (L - k) / 50) + 0.0015
         else: p *= 1 + drift + random.gauss(0, vol)
         hi, lo = p * (1 + random.uniform(0, vol)), p * (1 - random.uniform(0, vol))
         c.append(round(p, 4)); h.append(round(hi, 4)); l.append(round(lo, 4)); v.append(0 if random.random() < 0.02 else random.randint(20000, 3000000))
@@ -26,7 +27,7 @@ console.log(JSON.stringify(cases.map(x => { const c = x.d.map((d, i) => ({ date:
 out = subprocess.run(["node", "-e", prog], input=json.dumps(cases), capture_output=True, text=True)
 if out.returncode: print(out.stderr); sys.exit(1)
 js = json.loads(out.stdout)
-keys = ["lane", "laneY", "score", "points", "pivot20", "distPivot", "range15", "volRatio", "ret20", "toMa10", "turnoverCr", "risk15", "low15", "fromHigh", "aboveLow", "lowFloat"]
+keys = ["lane", "score", "points", "vcpPoints", "vcpFlags", "pivot20", "distPivot", "pct52wh", "range10", "range15", "range20", "range40", "contr10_20", "contr20_40", "atrRatio", "higherLow", "volRatio", "ret20", "ret60", "ret126", "toMa10", "turnoverCr", "low15", "lowFloat", "composite"]
 bad = 0; kinds = {"rows": 0, "lanes": {}}
 for i, (p_, j_) in enumerate(zip(py, js)):
     if (p_ is None) != (j_ is None):
@@ -34,8 +35,8 @@ for i, (p_, j_) in enumerate(zip(py, js)):
     if p_ is None: continue
     kinds["rows"] += 1; kinds["lanes"][p_["lane"]] = kinds["lanes"].get(p_["lane"], 0) + 1
     for k in keys:
-        x, y = p_[k], j_[k]
-        if k == "points": x = [bool(z) for z in x]; y = [bool(z) for z in y]
+        x, y = p_.get(k), j_.get(k)
+        if k in ("points", "vcpFlags"): x = [bool(z) for z in x]; y = [bool(z) for z in y]
         if isinstance(x, float) or isinstance(y, float):
             if x is None or y is None or abs(x - y) > 0.051: bad += 1; print("diff", i, k, x, y)
         elif x != y: bad += 1; print("diff", i, k, x, y)

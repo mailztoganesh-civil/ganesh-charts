@@ -7,7 +7,7 @@ name: Build site pages
 # these files, so it never conflicts with the data commits.
 on:
   workflow_run:
-    workflows: ["Update market breadth", "Evening scans"]
+    workflows: ["Update market breadth", "Evening scans", "Pre-breakout screen only"]
     types: [completed]
   push:
     paths:

@@ -327,7 +327,7 @@ def main():
     # ── tight-base momentum breakout screen: its own card; setup rows may join the shortlist only when breadth >= 60 ──
     TB = load("tightbase.json")
     tb_card = None
-    if TB and TB.get("date") == date and TB.get("version") == 3:
+    if TB and TB.get("date") == date and TB.get("version") == 4:
         def results_days(sym):
             if not ev_ok:
                 return "unknown"
@@ -345,9 +345,7 @@ def main():
         for r in gated_rows:
             if r["state"] != "noTrigger":
                 also.setdefault(r["symbol"], set()).add(NAMES.get(r["scanner"], r["scanner"]))
-        F = (load("fundamentals.json", {}) or {}).get("data") or {}
-        ffm = {k: v["ff"] for k, v in F.items() if v.get("ff")}
-        tb_card = TBM.card(TB, score, S, {k: sorted(v) for k, v in also.items()}, results_days, srank, ffm)
+        tb_card = TBM.card(TB, score, S, {k: sorted(v) for k, v in also.items()}, results_days, srank)
         have = {x["symbol"]: x for x in short + counter}
         for r in tb_card["promote"]:
             e = S[r["symbol"]]
@@ -383,7 +381,7 @@ def main():
     q_all = len(short) + len(counter)
     if tb_card:                                                          # "Also in": add Shortlist after the final cut
         fin = {x["symbol"] for x in short}
-        for r in tb_card["ready"] + tb_card["forming"] + tb_card["triggered"]:
+        for r in tb_card["rows"] + tb_card["triggered"]:
             if r["symbol"] in fin and "Shortlist" not in r["alsoIn"]:
                 r["alsoIn"] = r["alsoIn"] + ["Shortlist"]
         tb_card.pop("promote", None); tb_card.pop("cfg", None)

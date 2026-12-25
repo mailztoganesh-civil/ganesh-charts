@@ -86,21 +86,22 @@ def setups_html(root):
 
 def tightbase_html(SU):
     T = SU.get("tightbase")
-    if not T or not T.get("counts") or T["counts"].get("ready") is None:
+    if not T or not T.get("counts") or T["counts"].get("poolTotal") is None:
         return ""
-    k, c = T["config"], T["counts"]
-    def lane(n, R):
-        return (f"<b>{n}</b>: template score ≥ {R['score']}; distance to pivot between {R['pivot_lo']:g}% and +{R['pivot_hi']:g}%; Range15 ≤ {R['range']:g}%; "
-                f"Vol 5/50 ≤ {R['vol']:g}; Ret20 ≤ {R['ret20']:g}%; distance above the 10-day ≤ {R['ma10']:g}%; median 50-session turnover ≥ ₹{k['TURN_MIN_CR']:g} Cr")
-    caps = "; ".join(f"breadth ≥ {lo}: top {n}" if lo else f"below {k['CAPS'][-2][0]}: top {n}" for lo, n in k["CAPS"])
+    k, c, P, V = T["config"], T["counts"], T["config"]["POOL"], T["config"]["VCP"]
     return f"""<h3 id="scan-tbase">{E(T['name'])}</h3>
-<p>{E(T['subtitle'])} Companies with {k['MIN_BARS']}+ sessions, bars up to the latest close only. <b>Template score (0–6)</b>, one point each: close ≥ {k['HI_FRAC']:g} × 52-week high; close above the {k['MA_SLOW']}-day average; the {k['MA_SLOW']}-day above its value {k['SLOPE_LAG']} sessions ago; {k['MA_FAST']}-day above {k['MA_SLOW']}-day; close ≥ {k['LOW_MULT']:g} × 52-week low; close ≤ {k['EXT_MAX']:g} × {k['MA_FAST']}-day. Pivot20 = highest high of the prior {k['PIVOT_N']} sessions (today excluded); distance to pivot = close ÷ Pivot20 − 1; Range15 = ({k['RANGE_N']}-session high − low) ÷ close; Vol 5/50 = average volume 5 ÷ 50 sessions; Ret20 = close ÷ close {k['RET_N']} sessions ago − 1; turnover = median close × volume over {k['TURN_N']} sessions (below ₹{k['LOWFLOAT_CR']:g} Cr tagged “low-float style”, never promoted); risk to 15-day low = (close − {k['RANGE_N']}-session low) ÷ close.</p>
-<p>Lanes — a stock is in exactly one, or none:</p>
-<ul><li>{lane('READY (headline, pre-breakout)', k['READY'])}.</li>
-<li>{lane('FORMING (watchlist)', k['FORMING'])}; and not READY.</li>
-<li><b>TRIGGERED</b>: READY or FORMING yesterday and today's close above yesterday's Pivot20 — {E(T['triggeredLabel'])} At most {k['TRIGGERED_MAX']} shown, never counted or ranked with READY / FORMING. Anything more than +{k['READY']['pivot_hi']:g}% above its pivot is in no lane unless it triggered today.</li></ul>
-<p><b>Ranking</b> (READY): score, then RS, then closeness to {k['RANK_TARGET_DIST']:g}% from the pivot, then Range15, then Vol 5/50. <b>Shown</b>: {caps}; never more than {k['HARD_MAX']}. FORMING is a collapsed list at breadth {k['PROMOTE_MIN_BREADTH']}+ and hidden below it (count still shown). <b>Shortlist</b>: READY rows only, breadth {k['PROMOTE_MIN_BREADTH']}+ only, and RS {k['PROMOTE']['rs']}+, risk ≤ {k['PROMOTE']['risk']:g}% (trigger = Pivot20 + {k['TRIGGER_BUFFER'] * 100:g}%, stop = {k['RANGE_N']}-session low), turnover ₹{k['PROMOTE']['turnover']:g} Cr+, no results within {k['PROMOTE']['earnings_days']} days.</p>
-<p>Tonight ({T['date']}): {E(T['header'])}; {c['triggered']} triggered today ({c['triggeredShown']} shown); {c['promoted']} promoted.</p>
+<p>{E(T['subtitle'])} Companies with {k['MIN_BARS']}+ sessions, bars up to the latest close only. <b>Template score (0–6)</b>, one point each: close ≥ {k['HI_FRAC']:g} × 52-week high; close above the {k['MA_SLOW']}-day; the {k['MA_SLOW']}-day above its value {k['SLOPE_LAG']} sessions ago; {k['MA_FAST']}-day above {k['MA_SLOW']}-day; close ≥ {k['LOW_MULT']:g} × 52-week low; close ≤ {k['EXT_MAX']:g} × {k['MA_FAST']}-day. Pivot20 = highest high of the prior {k['PIVOT_N']} sessions (today excluded). RangeN = (N-session high − low) ÷ close for N = 10, 15, 20, 40. <b>VCP points (0–5)</b>, one each: Range10 ÷ Range20 ≤ {V['contr10_20']:g}; Range20 ÷ Range40 ≤ {V['contr20_40']:g}; ATR5 ÷ ATR20 (true range) ≤ {V['atr_ratio']:g}; Range15 ≤ {V['range15']:g}%; a higher low (lowest low of the last {k['HL_N']} sessions above that of the {k['HL_N']} before).</p>
+<p><b>The pool — all 8 gates, in or out:</b></p>
+<ol><li>template score ≥ {P['score']};</li>
+<li>close {abs(P['pct52wh_hi']):g}–{abs(P['pct52wh_lo']):g}% below the 52-week high (within {abs(P['pct52wh_hi']):g}% of the high is excluded);</li>
+<li>close between {P['pivot_lo']:g}% and {P['pivot_hi']:g}% of Pivot20 (above the pivot = already moved, excluded);</li>
+<li>20-session return ≤ {P['ret20']:g}% and 60-session return ≤ {P['ret60']:g}%;</li>
+<li>no more than {P['ma10']:g}% above the {k['MA_FAST']}-day, and 5/50-session volume ≤ {P['vol']:g};</li>
+<li>median 50-session turnover ≥ ₹{P['turnover']:g} Cr, 126-session return ≥ {P['ret126']:g}%, and site RS ≥ {P['rs']} where the stock has an RS rating;</li>
+<li>Range15 ≤ {P['range15']:g}%;</li>
+<li>VCP points ≥ {P['vcp']}.</li></ol>
+<p><b>Shown:</b> ranked by VCP points, then a quality composite (contractions, ATR, volume, closeness to −13% from the high and −6% from the pivot, 126-session trend, minus any 60-session run — {E(T['rankNote'])}). Breadth ≥ 40: top {k['CAPS'][0][1]}; below 40: top {k['CAPS'][1][1]}; never more than {k['HARD_MAX']}. The rest of the pool is a count only. <b>Triggered</b> (in the pool yesterday, closed above yesterday's Pivot20 today): at most {k['TRIGGERED_MAX']} rows, never in the pool count — {E(T['triggeredLabel'])}. The whole card never shows more than {k['CARD_MAX']} rows ({k['CARD_MAX_WEAK']} below breadth 40). <b>Shortlist</b>: headline rows only, breadth ≥ {k['PROMOTE_MIN_BREADTH']} only, and RS {k['PROMOTE']['rs']}+, risk ≤ {k['PROMOTE']['risk']:g}% (trigger = Pivot20 + {k['TRIGGER_BUFFER'] * 100:g}%, stop = 15-session low), turnover ₹{k['PROMOTE']['turnover']:g} Cr+, no results within {k['PROMOTE']['earnings_days']} days.</p>
+<p>Tonight ({T['date']}): {E(T['header'])}; {c['triggeredTotal']} triggered ({c['triggeredShown']} shown); {c['promoted']} promoted. The RS ≥ {P['rs']} part of gate 6 changed the pool from {c['poolBeforeRs']} to {c['poolTotal']} ({c['rsShiftPct']}%).</p>
 <p class="note">{E(T['disclaimer'])}</p>"""
 
 

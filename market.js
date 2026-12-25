@@ -625,11 +625,11 @@ function renderScans() {
     grid.append(box);
   }  renderTightBase(grid);
 }
-/* ── tight-base: pre-breakout screen (data/setups.json → tightbase, built by tightbase.py) ── */
+/* ── tight-base: pre-breakout VCP screen (data/setups.json → tightbase, built by tightbase.py) ── */
 function tbTable(list, lane) {
   const tb = el("table", "tbt"), cols = [
-    ["Rank"], ["Symbol", "m"], ["Sector (rank)"], ["Close", "m"], ["Pivot20 (trigger)"], ["Dist. to pivot %", "m", "To pivot"], ["RS", "m"], ["Score /6", "m", "Score"],
-    ["Range15 %"], ["Vol 5/50"], ["Ret20 %"], ["Turnover ₹Cr"], ["Risk to 15d low %"], ["Days to results"], ["Also in"], ["Lane"]];
+    ["Rank"], ["Symbol", "m"], ["Sector (rank)"], ["Close", "m"], ["Pivot20 (trigger)"], ["Dist. pivot %", "m", "To pivot"], ["% below 52w high", "m", "Below high"],
+    ["RS"], ["Score /6"], ["VCP /5", "m", "VCP"], ["Range15 %"], ["Contr 10/20"], ["Vol 5/50"], ["Ret20 %"], ["Ret60 %"], ["Turnover ₹Cr"], ["Days to results"], ["Also in"]];
   const h = tb.createTHead().insertRow();
   cols.forEach(([n, c, sh]) => { const th = el("th", c || null); th.scope = "col"; if (sh) { th.append(el("span", "lg", n), el("span", "sm", sh)); th.title = n; } else th.textContent = n; h.append(th); });
   const body = tb.createTBody(), L = list.map(x => x.symbol), sg = v => v == null ? "—" : `${v > 0 ? "+" : ""}${v}`;
@@ -637,7 +637,7 @@ function tbTable(list, lane) {
     const tr = body.insertRow(); tr.className = "tbr"; tr.tabIndex = 0; tr.setAttribute("aria-expanded", "false");
     const vals = [];
     const td = (v, c, lab) => { const k = tr.insertCell(); if (c) k.className = c; if (v instanceof Node) k.append(v); else k.textContent = v ?? "—"; vals.push([lab, k.textContent]); return k; };
-    td(x.rank != null ? String(x.rank) : String(i + 1), null, "Rank");
+    td(lane === "TRIGGERED" ? "—" : String(x.rank ?? i + 1), null, "Rank");
     const s0 = el("div"), a = stockLink(el("a", null, x.symbol), x.symbol, L); s0.append(a);
     const nm = coName(x.symbol); if (nm) { const co = el("span", "co", nm); co.title = nm; s0.append(co); }
     if (x.lowFloat) s0.append(el("span", "lf", "low-float style"));
@@ -645,17 +645,17 @@ function tbTable(list, lane) {
     td(x.industry ? `${x.industry}${x.sectorRank ? ` (#${x.sectorRank} of ${x.sectorOf})` : " (unranked)"}` : "—", "wrap", "Sector (rank)");
     td(`₹${(+x.close).toFixed(1)}`, "m", "Close");
     td(`₹${(+x.pivot20).toFixed(1)}`, null, "Pivot20 (trigger)");
-    td(lane === "TRIGGERED" && x.overPivotY != null ? `+${x.overPivotY} vs yday` : sg(x.distPivot), "m" + (lane === "TRIGGERED" ? " up" : ""), "Dist. to pivot %");
-    td(x.rs ?? "—", "m", "RS");
-    td(`${x.score}/6`, "m" + (x.score === 6 ? " up" : ""), "Score /6");
-    td(x.range15, null, "Range15 %"); td(x.volRatio ?? "—", null, "Vol 5/50"); td(sg(x.ret20), null, "Ret20 %"); td(x.turnoverCr, null, "Turnover ₹Cr");
-    td(x.risk15, "down", "Risk to 15d low %");
+    td(lane === "TRIGGERED" && x.overPivotY != null ? `+${x.overPivotY} vs yday` : sg(x.distPivot), "m" + (lane === "TRIGGERED" ? " up" : ""), "Dist. pivot %");
+    td(sg(x.pct52wh), "m", "% below 52w high");
+    td(x.rs ?? "—", null, "RS"); td(`${x.score}/6`, null, "Score /6");
+    td(`${x.vcpPoints}/5`, "m" + (x.vcpPoints === 5 ? " up" : ""), "VCP /5");
+    td(x.range15, null, "Range15 %"); td(x.contr10_20 ?? "—", null, "Contr 10/20"); td(x.volRatio ?? "—", null, "Vol 5/50");
+    td(sg(x.ret20), null, "Ret20 %"); td(sg(x.ret60), null, "Ret60 %"); td(x.turnoverCr, null, "Turnover ₹Cr");
     td(x.daysToResults === "unknown" ? "unknown" : x.daysToResults == null ? "none announced" : String(x.daysToResults), null, "Days to results");
     td(x.alsoIn && x.alsoIn.length ? x.alsoIn.join(", ") : "—", "wrap", "Also in");
-    td(x.lane, null, "Lane");
     const dr = body.insertRow(); dr.className = "tbd"; dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = cols.length;
     const dl = el("dl");
-    vals.filter(([lab]) => !["Symbol", "Close", "Dist. to pivot %", "RS", "Score /6"].includes(lab)).forEach(([lab, v]) => dl.append(el("dt", null, lab), el("dd", null, v)));
+    vals.filter(([lab]) => !["Symbol", "Close", "Dist. pivot %", "% below 52w high", "VCP /5"].includes(lab)).forEach(([lab, v]) => dl.append(el("dt", null, lab), el("dd", null, v)));
     dl.append(el("dt", null, "Shortlist"), el("dd", null, x.promote ? "Promoted" : `Not promoted: ${(x.notPromoted || []).join(", ")}`));
     dc.append(dl);
     const tog = e => { if (e.target.closest("a")) return; if (!matchMedia("(max-width: 640px)").matches) return; dr.hidden = !dr.hidden; tr.setAttribute("aria-expanded", String(!dr.hidden)); };
@@ -664,21 +664,19 @@ function tbTable(list, lane) {
   return tb;
 }
 function renderTightBase(grid) {
-  const T = SU && SU.tightbase; if (!T || !T.counts || T.counts.ready == null) return;
+  const T = SU && SU.tightbase; if (!T || !T.counts || T.counts.poolTotal == null) return;
   const box = el("div", "scan tbase"); box.id = "scan-tbase";
-  const c = T.counts, h = el("h4"), hb = el("button"); hb.type = "button";
-  hb.append(el("b", null, T.name)); h.append(hb);
-  hb.onclick = () => { box.classList.toggle("fold"); hb.setAttribute("aria-expanded", String(!box.classList.contains("fold"))); };
-  box.append(h, el("p", null, T.subtitle), el("p", "tbhead", T.header));
+  const c = T.counts;
+  box.append(el("h4", "tbname", T.name), el("p", null, T.subtitle), el("p", "tbhead", T.header));
   if (T.regime.banner) box.append(el("p", "tbban", T.regime.banner));
-  const w = el("div", "twrap tbw" + (T.regime.grey ? " grey" : ""));
-  if (T.ready.length) { w.append(tbTable(T.ready, "READY")); box.append(w); }
-  else box.append(el("div", "empty", "No stock is ready tonight. A thin list is information too."));
-  box.append(el("p", "gate", `${T.regime.promote ? `${c.promoted} ready rows pass the shortlist gates (RS ${T.config.PROMOTE.rs}+, risk ≤ ${T.config.PROMOTE.risk}%, ₹${T.config.PROMOTE.turnover} Cr+, no results within ${T.config.PROMOTE.earnings_days} days).` : `No shortlist promotion below breadth ${T.config.PROMOTE_MIN_BREADTH}.`} Ranked by score, RS, closeness to ~2% below the pivot, then the tightest range and the quietest volume. On a phone, tap a row for the other columns.`));
-  if (T.forming.length) { const d = el("details", "grp"); d.append(el("summary", null, `Forming (watchlist) — ${c.formingShown}`), el("p", null, "Score 4+ within 10% below the pivot, tight and quiet, but not ready. Never promoted."));
-    const ww = el("div", "twrap tbw"); d.addEventListener("toggle", () => { if (d.open && !ww.childNodes.length) ww.append(tbTable(T.forming, "FORMING")); }); d.append(ww); box.append(d); }
-  if (T.triggered.length) { const d = el("details", "grp"); d.append(el("summary", null, `${T.triggeredLabel} (${c.triggeredShown}${c.triggered > c.triggeredShown ? ` of ${c.triggered}` : ""})`));
-    const ww = el("div", "twrap tbw"); d.addEventListener("toggle", () => { if (d.open && !ww.childNodes.length) ww.append(tbTable(T.triggered, "TRIGGERED")); }); d.append(ww); box.append(d); }
+  if (T.rows.length) { const w = el("div", "twrap tbw" + (T.regime.grey ? " grey" : "")); w.append(tbTable(T.rows, "POOL")); box.append(w); }
+  else box.append(el("div", "empty", "No stock is in the pool tonight. An empty list is information too."));
+  if (c.notShown > 0) box.append(el("p", "gate", `+${c.notShown} more in pool — not shown.`));
+  box.append(el("p", "gate", `${T.regime.promote ? `${c.promoted} headline rows pass the shortlist gates.` : `No shortlist promotion below breadth ${T.config.PROMOTE_MIN_BREADTH}.`} Ranked by VCP points, then a quality composite (${T.rankNote}). On a phone, tap a row for the other columns.`));
+  if (T.triggered.length) {
+    box.append(el("p", "tbtrig", `${T.triggeredLabel} (${c.triggeredShown}${c.triggeredTotal > c.triggeredShown ? ` of ${c.triggeredTotal}` : ""})`));
+    const w2 = el("div", "twrap tbw"); w2.append(tbTable(T.triggered, "TRIGGERED")); box.append(w2);
+  }
   box.append(el("p", "disc", T.disclaimer));
   grid.append(box);
 }
