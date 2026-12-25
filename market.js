@@ -623,5 +623,70 @@ function renderScans() {
     draw(); box.append(tb);
     if (res.length > shown) { const mb = el("button", "more", `Show all ${res.length}`); mb.onclick = () => { shown = res.length; draw(); mb.remove(); }; box.append(mb); }
     grid.append(box);
-  }
+  }  renderTightBase(grid);
 }
+/* ── tight-base momentum breakout screen (data/setups.json → tightbase, built by tightbase.py) ── */
+let tbFloat = false, tbShown = 10;
+function tbTable(list) {
+  const tb = el("table", "tbt"), cols = [
+    ["Symbol", "m"], ["Sector (rank)"], ["Close", "m"], ["RS", "m"], ["Score", "m"], ["Setup"], ["% from 52w high"], ["% above 52w low"],
+    ["Dist. to 10DMA %"], ["Range15 %"], ["Vol 5/50"], ["Turnover ₹Cr (med 50d)"], ["Risk to 15d low %"], ["Days to results"], ["Also in"], ["State", "m"]];
+  const h = tb.createTHead().insertRow();
+  cols.forEach(([n, c]) => { const th = el("th", c || null, n); th.scope = "col"; h.append(th); });
+  const body = tb.createTBody(), L = list.map(x => x.symbol);
+  const sg = v => v == null ? "—" : `${v > 0 ? "+" : ""}${v}`;
+  list.forEach(x => {
+    const tr = body.insertRow(); tr.className = "tbr"; tr.tabIndex = 0; tr.setAttribute("aria-expanded", "false");
+    const vals = [];
+    const td = (v, c, lab) => { const k = tr.insertCell(); if (c) k.className = c; if (v instanceof Node) k.append(v); else k.textContent = v ?? "—"; vals.push([lab, k.textContent]); return k; };
+    const s0 = el("div"), a = stockLink(el("a", null, x.symbol), x.symbol, L); s0.append(a);
+    const nm = coName(x.symbol); if (nm) { const co = el("span", "co", nm); co.title = nm; s0.append(co); }
+    if (x.lowFloat) s0.append(el("span", "lf", "low-float style"));
+    td(s0, "m sym", "Symbol");
+    td(x.industry ? `${x.industry}${x.sectorRank ? ` (#${x.sectorRank} of ${x.sectorOf})` : " (unranked)"}` : "—", "wrap", "Sector (rank)");
+    td(`₹${(+x.close).toFixed(1)}`, "m", "Close");
+    td(x.rs ?? "—", "m", "RS");
+    td(`${x.score}/6`, "m" + (x.score === 6 ? " up" : ""), "Score");
+    td(x.setup ? "Yes" : "—", null, "Setup");
+    td(sg(x.fromHigh), null, "% from 52w high"); td(sg(x.aboveLow), null, "% above 52w low"); td(sg(x.toMa10), null, "Dist. to 10DMA %");
+    td(x.range15, null, "Range15 %"); td(x.volRatio ?? "—", null, "Vol 5/50"); td(x.turnoverCr, null, "Turnover ₹Cr (med 50d)");
+    td(x.risk15, "down", "Risk to 15d low %");
+    td(x.daysToResults === "unknown" ? "unknown" : x.daysToResults == null ? "none announced" : String(x.daysToResults), null, "Days to results");
+    td(x.alsoIn && x.alsoIn.length ? x.alsoIn.join(", ") : "—", "wrap", "Also in");
+    td(x.state || "—", "m st" + (x.state === "Triggered" ? " up" : x.state === "Fell back" ? " down" : ""), "State");
+    // phones: the other columns open under the row
+    const dr = body.insertRow(); dr.className = "tbd"; dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = cols.length;
+    const dl = el("dl");
+    vals.filter(([lab]) => !["Symbol", "Close", "RS", "Score", "State"].includes(lab)).forEach(([lab, v]) => dl.append(el("dt", null, lab), el("dd", null, v)));
+    dl.append(el("dt", null, "Shortlist"), el("dd", null, x.promote ? "Promoted" : `Not promoted: ${(x.notPromoted || []).join(", ")}`));
+    dc.append(dl);
+    const tog = e => { if (e.target.closest("a")) return; if (!matchMedia("(max-width: 640px)").matches) return; dr.hidden = !dr.hidden; tr.setAttribute("aria-expanded", String(!dr.hidden)); };
+    tr.addEventListener("click", tog); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(e); } });
+  });
+  return tb;
+}
+function renderTightBase(grid) {
+  const T = SU && SU.tightbase; if (!T) return;
+  const box = el("div", "scan tbase"); box.id = "scan-tbase";
+  const f = x => !tbFloat || (x.ffCr != null && x.ffCr < T.config.FLOAT_CHIP_CR);
+  const rows = T.rows.filter(f), watch = T.watchlist.filter(f), uq = a => new Set(a.map(x => x.symbol)).size;
+  const h = el("h4"), hb = el("button"); hb.type = "button";
+  hb.append(el("b", null, T.name), el("span", null, `${rows.length} rows · ${uq(rows)} stocks`)); h.append(hb);
+  hb.onclick = () => { box.classList.toggle("fold"); hb.setAttribute("aria-expanded", String(!box.classList.contains("fold"))); };
+  box.append(h, el("p", null, T.subtitle));
+  box.append(el("p", "gate", `Breadth ${T.breadth}/100 · ${T.regime.label}. ${T.counts.setups} setups (${T.counts.template} at 6/6) of ${nIN(T.counts.eligible || 0)} companies with 260+ sessions. ${T.regime.promote ? `${T.counts.promoted} setup rows pass the shortlist gates (RS ${T.config.PROMOTE.rs}+, risk ≤ ${T.config.PROMOTE.risk}%, ₹${T.config.PROMOTE.turnover} Cr+, no results within ${T.config.PROMOTE.earnings_days} days).` : "No shortlist promotion from this scanner below breadth 60."}`));
+  if (T.regime.banner) box.append(el("p", "tbban", T.regime.banner));
+  if (T.floatChip) { const lb = el("label", "tbchip"), cb = el("input"); cb.type = "checkbox"; cb.checked = tbFloat; cb.onchange = () => { tbFloat = cb.checked; tbShown = 10; const old = $("scan-tbase"); const g = old.parentNode; old.remove(); renderTightBase(g); };
+    lb.append(cb, ` Free-float market cap < ₹${nIN(T.config.FLOAT_CHIP_CR)} Cr`); box.append(lb); }
+  const w = el("div", "twrap tbw" + (T.regime.grey ? " grey" : ""));
+  if (rows.length) { w.append(tbTable(rows.slice(0, tbShown))); box.append(w);
+    if (rows.length > tbShown) { const mb = el("button", "more", `Show all ${rows.length}`); mb.onclick = () => { tbShown = rows.length; const old = $("scan-tbase"); const g = old.parentNode; old.remove(); renderTightBase(g); }; box.append(mb); } }
+  else box.append(el("div", "empty", "No tight-base setups tonight. A thin list is information too."));
+  if (watch.length) { const d = el("details", "grp"); d.append(el("summary", null, `Watchlist (score 4–5) — ${watch.length} rows · ${uq(watch)} stocks`), el("p", null, "Score 4 or more but not a setup yet. Never promoted to the shortlist."));
+    const ww = el("div", "twrap tbw"); d.addEventListener("toggle", () => { if (d.open && !ww.childNodes.length) ww.append(tbTable(watch)); }); d.append(ww); box.append(d); }
+  else if (T.watchHidden) box.append(el("p", "gate", `Watchlist (score 4–5) hidden in this regime (${T.watchHidden} rows).`));
+  box.append(el("p", "gate", "On a phone, tap a row for the other columns. State: New = first night as a setup · Triggered = closed above yesterday's 20-day pivot · Fell back = was a setup yesterday, closed below 90% of that pivot · Watching = still a setup."));
+  box.append(el("p", "disc", T.disclaimer));
+  grid.append(box);
+}
+/* ── end tight-base ── */

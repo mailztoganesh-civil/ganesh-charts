@@ -26,6 +26,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import breadth_read as BR  # noqa: E402
+import tightbase as TBM  # noqa: E402
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.environ.get("GITHUB_WORKSPACE") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -69,7 +70,8 @@ CFG = {
 NAMES = {"ep": "Episodic pivot", "bottom": "Bottom finder", "kell": "First base after the turn", "qulla": "Qullamaggie-style base",
          "tight": "Tight near highs", "vcp": "VCP-style contraction", "manas": "Manas momentum", "start": "Strong-start watch",
          "startlive": "Strong-start entries (3d)", "flag": "Flag", "base": "Cup / flat base", "india": "India momentum",
-         "undercut": "Undercut & rally", "smc": "CHoCH + gap", "rvol": "Purple dot (RVOL)", "canslim": "CAN SLIM-style"}
+         "undercut": "Undercut & rally", "smc": "CHoCH + gap", "rvol": "Purple dot (RVOL)", "canslim": "CAN SLIM-style",
+         "tbase": TBM.NAME}
 
 
 def texts(cfg):
@@ -322,6 +324,55 @@ def main():
                 "fellBackAlso": [f"{NAMES.get(r['scanner'], r['scanner'])}: triggered {r['trigDate']}, now {r['ext']}%" for r in gated_rows
                                  if r["symbol"] == sym and r["state"] == "fellBack"]}
         (counter if (only_ct and RG["countertrend"] == "separate") else short).append(item)
+    # ── tight-base momentum breakout screen: its own card; setup rows may join the shortlist only when breadth >= 60 ──
+    TB = load("tightbase.json")
+    tb_card = None
+    if TB and TB.get("date") == date:
+        def results_days(sym):
+            if not ev_ok:
+                return "unknown"
+            ds = sorted(dd for e in (events or {}).get(sym, []) if "result" in e.get("what", "").lower() and (dd := _d(e["date"])) and dd > d0)
+            return (ds[0] - d0).days if ds else None
+        led = []
+        for i_, a_ in by.items():
+            if len(a_) >= CFG["SECTOR_MIN_COMPANIES"]:
+                p3 = sum(1 for e_ in a_ if (e_.get("hb") or 0) & 14) / len(a_); p1 = sum(1 for e_ in a_ if e_.get("hb")) / len(a_)
+                if p1 > 0:
+                    led.append((p3, p1, i_))
+        led.sort(key=lambda x: (-x[0], -x[1]))
+        srank = {x[2]: (k + 1, len(led)) for k, x in enumerate(led)}       # same ranking as Step 2 (8+ companies)
+        also = {}
+        for r in gated_rows:
+            if r["state"] != "noTrigger":
+                also.setdefault(r["symbol"], set()).add(NAMES.get(r["scanner"], r["scanner"]))
+        F = (load("fundamentals.json", {}) or {}).get("data") or {}
+        ffm = {k: v["ff"] for k, v in F.items() if v.get("ff")}
+        tb_card = TBM.card(TB, score, S, {k: sorted(v) for k, v in also.items()}, results_days, srank, ffm)
+        have = {x["symbol"]: x for x in short + counter}
+        for r in tb_card["promote"]:
+            e = S[r["symbol"]]
+            if r["symbol"] in have:                                         # already shortlisted: one row, one more badge
+                it = have[r["symbol"]]
+                if "tbase" not in it["scanners"]:
+                    it["scanners"] = sorted(it["scanners"] + ["tbase"])
+                continue
+            pl = r["plan"]; adr = e.get("adr")
+            dist = round((pl["trigger"] / r["close"] - 1) * 100, 1)
+            ra = round(pl["risk"] / adr, 2) if adr else None
+            rs_n = ((e.get("rs") or 1) - 1) / 98; raw = 1 - min(ra if ra is not None else 1, 1)
+            prox = 1 - min(abs(dist), 5) / 5; liq = min(1.0, max(0.0, math.log10(max(e.get("t") or 1, 1)) / math.log10(500)))
+            sec = sect_pct.get(e.get("i"), 0.5)
+            rank = W["rs"] * rs_n + W["risk_adr"] * raw + W["proximity"] * prox + W["liquidity"] * liq + W["sector"] * sec
+            st_ = "triggered" if r["close"] >= pl["trigger"] else "watching"
+            short.append({"symbol": r["symbol"], "close": r["close"], "trigger": pl["trigger"], "stop": pl["stop"], "stopSrc": "15-session low",
+                          "risk": pl["risk"], "riskAdr": ra, "dist": dist, "state": st_, "rs": e.get("rs"), "adr": adr, "t": e.get("t"), "rv": e.get("rv"),
+                          "i": e.get("i") or "", "events": events_for(r["symbol"]), "earn": earnings_for(r["symbol"]), "firstSeen": date, "age": 1,
+                          "valid": CFG["VALID_SESSIONS"], "validUntil": nth_session(date, CFG["VALID_SESSIONS"]),
+                          "ext": round((r["close"] / pl["trigger"] - 1) * 100, 1), "trigDate": date if st_ == "triggered" else None, "since": 0 if st_ == "triggered" else None,
+                          "stopFrom": "tbase", "scanners": ["tbase"], "rank": round(rank, 1),
+                          "parts": {"rs": round(W["rs"] * rs_n, 1), "riskAdr": round(W["risk_adr"] * raw, 1), "proximity": round(W["proximity"] * prox, 1),
+                                    "liquidity": round(W["liquidity"] * liq, 1), "confluence": 0, "sector": round(W["sector"] * sec, 1)},
+                          "countertrend": False, "fellBackAlso": []})
     short.sort(key=lambda x: -x["rank"]); counter.sort(key=lambda x: -x["rank"])
     cut = short[RG["max"]:]
     short = short[:RG["max"]]
@@ -330,6 +381,13 @@ def main():
     groups = {k: [r for r in gated_rows if r["state"] == k] for k in ("triggered", "fellBack", "extended", "study", "stale", "noTrigger")}
     gcount = {k: {"rows": len(v), "stocks": len({r["symbol"] for r in v})} for k, v in groups.items()}
     q_all = len(short) + len(counter)
+    if tb_card:                                                          # "Also in": add Shortlist after the final cut
+        fin = {x["symbol"] for x in short}
+        for r in tb_card["rows"] + tb_card["watchlist"]:
+            if r["symbol"] in fin and "Shortlist" not in r["alsoIn"]:
+                r["alsoIn"] = r["alsoIn"] + ["Shortlist"]
+        tb_card.pop("promote", None); tb_card.pop("cfg", None)
+        tb_card["config"] = TBM.CFG
     out = {
         "date": date, "stocksDate": ST.get("d"), "breadthDate": t["d"], "regime": {"word": regime, "score": score, "rules": RG},
         "config": CFG, "names": NAMES, "text": texts(CFG),
@@ -337,7 +395,7 @@ def main():
                    "actionableUnique": len(cand), "qualified": len(short) + len(cut), "shortlist": len(short), "overMax": len(cut),
                    "countertrend": len(counter), "missedRegime": missed, "groups": gcount,
                    "earnings": {k: sum(1 for x in short if (x.get("earn") or {}).get("s") == k) for k in ("none", "date", "unknown")}},
-        "perScanner": per, "shortlist": short, "countertrend": counter,
+        "perScanner": per, "shortlist": short, "countertrend": counter, "tightbase": tb_card,
         "groups": groups,
         "rows": {m: [r for r in gated_rows if r["scanner"] == m] for m in SC["modes"]},
         "events": "ok" if ev_ok else "not available (NSE event calendar did not answer)",

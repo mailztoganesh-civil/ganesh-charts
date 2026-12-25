@@ -593,6 +593,14 @@ def main():
     with open(os.path.join(DATA, "quality.json"), "w", encoding="utf-8") as f:
         json.dump(q, f, separators=(",", ":"))
     print(f"Wrote breadth ({len(rows)} days, latest {rows[0]['d'] if rows else '-'}); classes {counts}; {len(breaks)} corporate-action breaks; {len(nodata)} no data")
+    try:                                             # Step 4: tight-base momentum breakout screen (same prices)
+        import tightbase as TBM
+        tb = TBM.scan(P, comp)
+        with open(os.path.join(DATA, "tightbase.json"), "w", encoding="utf-8") as f:
+            json.dump(tb, f, separators=(",", ":"))
+        print(f"tightbase.json: {len(tb['rows'])} rows of {tb['eligible']} companies with {TBM.CFG['MIN_BARS']}+ sessions")
+    except Exception as e:
+        print("tightbase failed:", repr(e), file=sys.stderr)
     try:
         grade(P)
     except Exception as e:
