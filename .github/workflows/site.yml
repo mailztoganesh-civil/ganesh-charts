@@ -44,4 +44,4 @@ jobs:
           for f in index.html market sectors stocks setups methodology sitemap.xml og.png names.json data/setups.json data/setup_history; do if [ -e "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Build site pages $(date -u +%Y-%m-%d)"
-          for i in 1 2 3; do git pull --rebase && git push && break; sleep 10; done
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && break; git rebase --abort 2>/dev/null; sleep 10; done
