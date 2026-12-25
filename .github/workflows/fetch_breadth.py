@@ -37,6 +37,8 @@ import pandas as pd
 import yfinance as yf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# breadth.yml runs a copy from scripts/, so also look in the repo's .github/workflows/
+sys.path.insert(0, os.path.join(os.environ.get("GITHUB_WORKSPACE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), ".github", "workflows"))
 import breadth_read as BR  # noqa: E402
 
 # ───────────────────────────── settings (tune here) ─────────────────────────────
