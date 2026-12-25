@@ -6,12 +6,12 @@ sys.path.insert(0, os.path.join(ROOT, ".github", "workflows"))
 import tightbase as T
 random.seed(7)
 cases = []
-for n in range(400):
+for n in range(800):
     L = random.choice([259, 261, 300, 420])
     p, c, h, l, v = 100.0, [], [], [], []
     drift = random.uniform(-0.002, 0.006); vol = random.uniform(0.005, 0.03)
     for k in range(L):
-        if k > L - 25 and random.random() < 0.5: p *= 1 + random.uniform(-0.004, 0.004)
+        if k > L - 25 and random.random() < 0.8: p *= 1 + random.uniform(-0.004, 0.004)
         else: p *= 1 + drift + random.gauss(0, vol)
         hi, lo = p * (1 + random.uniform(0, vol)), p * (1 - random.uniform(0, vol))
         c.append(round(p, 4)); h.append(round(hi, 4)); l.append(round(lo, 4)); v.append(0 if random.random() < 0.02 else random.randint(20000, 3000000))
@@ -26,15 +26,16 @@ console.log(JSON.stringify(cases.map(x => { const c = x.d.map((d, i) => ({ date:
 out = subprocess.run(["node", "-e", prog], input=json.dumps(cases), capture_output=True, text=True)
 if out.returncode: print(out.stderr); sys.exit(1)
 js = json.loads(out.stdout)
-keys = ["score", "setup", "template", "state", "pivot20", "low15", "range15", "fromHigh", "aboveLow", "toMa10", "volRatio", "turnoverCr", "risk15", "lowFloat"]
-bad = 0; kinds = {"rows": 0, "setups": 0, "states": {}}
+keys = ["lane", "laneY", "score", "points", "pivot20", "distPivot", "range15", "volRatio", "ret20", "toMa10", "turnoverCr", "risk15", "low15", "fromHigh", "aboveLow", "lowFloat"]
+bad = 0; kinds = {"rows": 0, "lanes": {}}
 for i, (p_, j_) in enumerate(zip(py, js)):
     if (p_ is None) != (j_ is None):
         bad += 1; print("presence differs", i, p_ and p_["score"], j_ and j_["score"]); continue
     if p_ is None: continue
-    kinds["rows"] += 1; kinds["setups"] += p_["setup"]; kinds["states"][p_["state"]] = kinds["states"].get(p_["state"], 0) + 1
+    kinds["rows"] += 1; kinds["lanes"][p_["lane"]] = kinds["lanes"].get(p_["lane"], 0) + 1
     for k in keys:
         x, y = p_[k], j_[k]
+        if k == "points": x = [bool(z) for z in x]; y = [bool(z) for z in y]
         if isinstance(x, float) or isinstance(y, float):
             if x is None or y is None or abs(x - y) > 0.051: bad += 1; print("diff", i, k, x, y)
         elif x != y: bad += 1; print("diff", i, k, x, y)

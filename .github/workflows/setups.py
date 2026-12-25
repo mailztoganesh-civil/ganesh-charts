@@ -327,7 +327,7 @@ def main():
     # ── tight-base momentum breakout screen: its own card; setup rows may join the shortlist only when breadth >= 60 ──
     TB = load("tightbase.json")
     tb_card = None
-    if TB and TB.get("date") == date:
+    if TB and TB.get("date") == date and TB.get("version") == 3:
         def results_days(sym):
             if not ev_ok:
                 return "unknown"
@@ -383,7 +383,7 @@ def main():
     q_all = len(short) + len(counter)
     if tb_card:                                                          # "Also in": add Shortlist after the final cut
         fin = {x["symbol"] for x in short}
-        for r in tb_card["rows"] + tb_card["watchlist"]:
+        for r in tb_card["ready"] + tb_card["forming"] + tb_card["triggered"]:
             if r["symbol"] in fin and "Shortlist" not in r["alsoIn"]:
                 r["alsoIn"] = r["alsoIn"] + ["Shortlist"]
         tb_card.pop("promote", None); tb_card.pop("cfg", None)

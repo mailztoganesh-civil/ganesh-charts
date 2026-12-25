@@ -3899,17 +3899,14 @@ async function showVcpAt(sym, n, force) {
     $("cwNote").textContent = `${r.baseWeeks}-week base after a ${r.priorUp}% run-up \u00B7 last 5 days ${r.tight5}% range \u00B7 final contraction volume ${r.contrVol.toFixed(2)}\u00D7 base average \u00B7 ${r.off52}% off 52-week high${r.tt ? " \u00B7 Trend Template \u2713" : ""}`;
     mark = { lines: [{ price: r.pivot, label: "Pivot", color: "rgb(124,58,237)" }, { price: r.sl, label: "SL", color: "rgb(217,26,26)" }] };
   } else if (r.mode === "tbase") {
-    add("Template score", `${r.score}/6${r.setup ? " \u00B7 setup" : ""}`, r.score === 6 ? "up" : "");
-    if (r.state) add("State", r.state, r.state === "Triggered" ? "up" : r.state === "Fell back" ? "down" : "");
-    add("Pivot (prior 20 sessions)", `\u20B9${r.pivot20.toFixed(2)}`);
-    add("15-session low", `\u20B9${r.low15.toFixed(2)}`);
-    add("Risk to 15d low", `${r.risk15.toFixed(1)}%`);
-    add("Range15", `${r.range15}%`);
-    add("From 52w high / above 52w low", `${r.fromHigh}% / +${r.aboveLow}%`);
-    add("Dist. to 10DMA", `${r.toMa10 >= 0 ? "+" : ""}${r.toMa10}%`);
-    add("Vol 5/50", r.volRatio != null ? `${r.volRatio}\u00D7` : "\u2014");
+    add("Lane", r.lane === "TRIGGERED" ? "Triggered today \u2014 already moved (follow-through only)" : r.lane, r.lane === "READY" ? "up" : "");
+    add("Template score", `${r.score}/6`, r.score === 6 ? "up" : "");
+    add("Pivot20 (trigger)", `\u20B9${r.pivot20.toFixed(2)} \u00B7 ${r.distPivot > 0 ? "+" : ""}${r.distPivot}%`);
+    add("15-session low", `\u20B9${r.low15.toFixed(2)} \u00B7 risk ${r.risk15.toFixed(1)}%`);
+    add("Range15 / Vol 5/50", `${r.range15}% / ${r.volRatio}`);
+    add("Ret20 / above 10-day", `${r.ret20}% / ${r.toMa10}%`);
     add("Turnover (median 50d)", `\u20B9${r.turnoverCr} Cr${r.lowFloat ? " \u00B7 low-float style" : ""}`);
-    $("cwNote").textContent = "Educational screen, not a recommendation. Breakouts can fail; low-liquidity stocks can gap through stop levels.";
+    $("cwNote").textContent = "Educational watchlist, not a signal to buy: most such stocks will not break out soon, or at all. Breakouts can fail; low-liquidity stocks can gap through stop levels.";
     mark = { lines: [{ price: r.pivot20, label: "Pivot", color: "rgb(124,58,237)" }, { price: r.low15, label: "15d low", color: "rgb(217,26,26)" }] };
   } else if (r.mode === "rvol") {
     add("Breakout day", `${fmtD(r.bDate)}${r.days ? ` (${r.days}d ago)` : " (today)"}`);
@@ -4656,7 +4653,7 @@ const sortVcp = arr => [...arr].sort((a, b) => a.mode === "ep"
   ? ((b.score || 0) - (a.score || 0)) || ((a.days ?? 0) - (b.days ?? 0)) || ((b.openLow ? 1 : 0) - (a.openLow ? 1 : 0)) || (a.risk - b.risk)
   : a.mode === "india"
   ? (b.ib - a.ib) || (a.risk - b.risk)
-  : a.mode === "tbase" ? (b.setup - a.setup) || (b.score - a.score) || (a.range15 - b.range15)
+  : a.mode === "tbase" ? tbaseSort(a, b)
   : a.mode === "rvol" ? (a.days - b.days) || (b.rvol - a.rvol)
   : a.mode === "canslim" ? ((b.rsRank || 0) - (a.rsRank || 0)) || (Math.abs(a.dist) - Math.abs(b.dist))
   : a.mode === "base" ? (({ "Breakout on volume": 0, "In buy zone": 1, "Forming": 2, "Extended": 3 })[a.status] - ({ "Breakout on volume": 0, "In buy zone": 1, "Forming": 2, "Extended": 3 })[b.status]) || ((b.rsRank || 0) - (a.rsRank || 0)) || (Math.abs(a.dist) - Math.abs(b.dist))
@@ -4668,13 +4665,15 @@ const sortVcp = arr => [...arr].sort((a, b) => a.mode === "ep"
 
 function vcpSource() {
   const order = vcp.results.map(r => r.symbol);
-  return { kind: "vcp", name: vcp.mode === "ep" ? "Episodic pivots" : vcp.mode === "bottom" ? "Bottom finder" : vcp.mode === "kell" ? "First base after the turn" : vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : vcp.mode === "tbase" ? "Tight-base breakouts" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
+  return { kind: "vcp", name: vcp.mode === "ep" ? "Episodic pivots" : vcp.mode === "bottom" ? "Bottom finder" : vcp.mode === "kell" ? "First base after the turn" : vcp.mode === "qulla" ? "Qullamaggie setups" : vcp.mode === "smc" ? "Smart Money buys" : vcp.mode === "draw" ? "Drawn pattern" : vcp.mode === "tight" ? "Tight near highs" : vcp.mode === "undercut" ? "Undercut & rally" : vcp.mode === "start" ? "Manas entries" : vcp.mode === "canslim" ? "CAN SLIM" : vcp.mode === "base" ? "Base patterns" : vcp.mode === "flag" ? "Daily flags" : vcp.mode === "manas" ? "Manas setups" : vcp.mode === "learned" ? "Learned scan" : vcp.mode === "india" ? "Momentum scan" : vcp.mode === "rvol" ? "RVOL breakouts" : vcp.mode === "tbase" ? "Pre-breakout tight bases" : "VCP scan", symbols: order, item: sym => vcp.results.find(r => r.symbol === sym) };
 }
 
-/* ───────── Tight-base momentum breakout screen (same rules as .github/workflows/tightbase.py) ───────── */
-const TBASE_CFG = { MIN_BARS: 260, LOOKBACK: 252, HI_FRAC: 0.75, MA_FAST: 10, MA_SLOW: 30, SLOPE_LAG: 21, LOW_MULT: 1.5, EXT_MAX: 1.12, PIVOT_N: 20, RANGE_N: 15,
-  NEAR_PIVOT: 0.90, RANGE_MAX: 18, SETUP_MIN_SCORE: 5, WATCH_MIN_SCORE: 4, TURN_N: 50, TURN_MIN_CR: 1, LOWFLOAT_CR: 10, VOL_FAST: 5, VOL_SLOW: 50, TRIGGER_BUFFER: 0.001 };
-function tbaseSettings() { return { ...TBASE_CFG }; }
+/* ───────── Pre-breakout tight-base screen (same rules as .github/workflows/tightbase.py, v3) ───────── */
+const TBASE_CFG = { MIN_BARS: 260, LOOKBACK: 252, HI_FRAC: 0.75, MA_FAST: 10, MA_SLOW: 30, SLOPE_LAG: 21, LOW_MULT: 1.5, EXT_MAX: 1.12, PIVOT_N: 20, RANGE_N: 15, RET_N: 21,
+  VOL_FAST: 5, VOL_SLOW: 50, TURN_N: 50, TURN_MIN_CR: 1, LOWFLOAT_CR: 10, TRIGGER_BUFFER: 0.001, RANK_TARGET_DIST: -2,
+  READY: { score: 5, pivot_lo: -8, pivot_hi: 1.5, range: 20, vol: 1.1, ret20: 20, ma10: 6 }, FORMING: { score: 4, pivot_lo: -10, pivot_hi: 1.5, range: 20, vol: 1.1, ret20: 20, ma10: 6 } };
+const TBASE_LANE_ORDER = { READY: 0, FORMING: 1, TRIGGERED: 2 };
+function tbaseSettings() { return JSON.parse(JSON.stringify(TBASE_CFG)); }
 function tbaseFeatures(c, i, k) {
   if (i + 1 < k.MIN_BARS) return null;
   const close = c[i].close; if (!(close > 0)) return null;
@@ -4683,45 +4682,51 @@ function tbaseFeatures(c, i, k) {
   for (let j = i - k.LOOKBACK + 1; j <= i; j++) { if (c[j].high > hi52) hi52 = c[j].high; if (c[j].low < lo52) lo52 = c[j].low; }
   const ma10 = sma(k.MA_FAST, i), ma30 = sma(k.MA_SLOW, i), ma30t = sma(k.MA_SLOW, i - k.SLOPE_LAG);
   const pts = [close >= k.HI_FRAC * hi52, close > ma30, ma30t !== null && ma30 > ma30t, ma10 > ma30, close >= k.LOW_MULT * lo52, close <= k.EXT_MAX * ma10];
-  const score = pts.filter(Boolean).length;
   let pivot = -Infinity; for (let j = i - k.PIVOT_N; j < i; j++) if (c[j].high > pivot) pivot = c[j].high;
   let h15 = -Infinity, l15 = Infinity; for (let j = i - k.RANGE_N + 1; j <= i; j++) { if (c[j].high > h15) h15 = c[j].high; if (c[j].low < l15) l15 = c[j].low; }
-  const range15 = (h15 - l15) / close * 100;
   const tv = []; for (let j = i - k.TURN_N + 1; j <= i; j++) tv.push(c[j].close * (c[j].volume || 0)); tv.sort((a, b) => a - b);
   const m = tv.length, med = m % 2 ? tv[(m - 1) / 2] : (tv[m / 2 - 1] + tv[m / 2]) / 2;
   let vs = 0, vf = 0; for (let j = i - k.VOL_SLOW + 1; j <= i; j++) vs += c[j].volume || 0; for (let j = i - k.VOL_FAST + 1; j <= i; j++) vf += c[j].volume || 0;
   vs /= k.VOL_SLOW; vf /= k.VOL_FAST;
-  const setup = score >= k.SETUP_MIN_SCORE && close >= k.NEAR_PIVOT * pivot && range15 <= k.RANGE_MAX;
-  return { close, score, points: pts, template: score === 6, setup, pivot20: pivot, range15, low15: l15, hi52, lo52, ma10, ma30, turnoverCr: med / 1e7, risk15: (close - l15) / close * 100, volRatio: vs > 0 ? vf / vs : null };
+  return { close, score: pts.filter(Boolean).length, points: pts, pivot20: pivot, distPivot: (close / pivot - 1) * 100, range15: (h15 - l15) / close * 100, low15: l15,
+    volRatio: vs > 0 ? vf / vs : null, ret20: (close / c[i - k.RET_N].close - 1) * 100, toMa10: (close / ma10 - 1) * 100, turnoverCr: med / 1e7,
+    risk15: (close - l15) / close * 100, fromHigh: (close / hi52 - 1) * 100, aboveLow: (close / lo52 - 1) * 100 };
+}
+function tbaseLane(f, k) {
+  if (!f) return null;
+  const ok = R => f.score >= R.score && f.distPivot >= R.pivot_lo && f.distPivot <= R.pivot_hi && f.range15 <= R.range && f.volRatio !== null && f.volRatio <= R.vol
+    && f.ret20 <= R.ret20 && f.toMa10 <= R.ma10 && f.turnoverCr >= k.TURN_MIN_CR;
+  return ok(k.READY) ? "READY" : ok(k.FORMING) ? "FORMING" : null;
+}
+function tbaseRow(x, date) {
+  const k = TBASE_CFG, trigger = Math.round(x.pivot20 * (1 + k.TRIGGER_BUFFER) * 100) / 100;
+  return { mode: "tbase", date, ...x, trigger, sl: x.low15, risk: trigger > x.low15 ? Math.round((trigger - x.low15) / trigger * 1000) / 10 : null,
+    tags: [x.lane, `${x.score}/6`, x.lane === "TRIGGERED" ? `+${x.overPivotY}% vs yesterday's pivot` : `${x.distPivot > 0 ? "+" : ""}${x.distPivot}% to pivot`, `Range15 ${x.range15}%`, `Vol 5/50 ${x.volRatio}`, x.lowFloat ? "low-float style" : null].filter(Boolean) };
 }
 function analyseTbase(c, cfg) {
   const k = { ...TBASE_CFG, ...(cfg || {}) }, i = c.length - 1;
-  const t = tbaseFeatures(c, i, k); if (!t || t.turnoverCr < k.TURN_MIN_CR) return null;
-  const y = tbaseFeatures(c, i - 1, k);
-  let state = null;
-  if (y && y.setup) state = t.close > y.pivot20 ? "Triggered" : t.close < k.NEAR_PIVOT * y.pivot20 ? "Fell back" : t.setup ? "Watching" : null;
-  else if (t.setup) state = "New";
-  if (!(t.setup || state === "Triggered" || state === "Fell back" || t.score >= k.WATCH_MIN_SCORE)) return null;
-  const r1 = v => Math.round(v * 10) / 10, r2 = v => v == null ? null : Math.round(v * 100) / 100;
-  const trigger = r2(t.pivot20 * (1 + k.TRIGGER_BUFFER)), sl = r2(t.low15);
-  const tags = [t.setup ? `Setup ${t.score}/6` : `Watchlist ${t.score}/6`, state, `Range15 ${r1(t.range15)}%`, `${r1((t.close / t.hi52 - 1) * 100)}% from 52w high`, t.turnoverCr < k.LOWFLOAT_CR ? "low-float style" : null].filter(Boolean);
-  return { mode: "tbase", close: r2(t.close), date: ymd(c[i].date), score: t.score, points: t.points, setup: t.setup, template: t.template, state,
-    pivot20: r2(t.pivot20), pivotY: y ? r2(y.pivot20) : null, low15: sl, trigger, sl, risk: trigger > sl ? r1((trigger - sl) / trigger * 100) : null,
-    dist: r1((trigger / t.close - 1) * 100), range15: r1(t.range15), fromHigh: r1((t.close / t.hi52 - 1) * 100), aboveLow: r1((t.close / t.lo52 - 1) * 100),
-    toMa10: r1((t.close / t.ma10 - 1) * 100), volRatio: r2(t.volRatio), turnoverCr: r1(t.turnoverCr), risk15: r1(t.risk15), lowFloat: t.turnoverCr < k.LOWFLOAT_CR, tags };
+  const t = tbaseFeatures(c, i, k); if (!t) return null;
+  const y = tbaseFeatures(c, i - 1, k), ly = tbaseLane(y, k);
+  const lane = ly && t.close > y.pivot20 && t.turnoverCr >= k.TURN_MIN_CR ? "TRIGGERED" : tbaseLane(t, k);
+  if (!lane) return null;
+  const r1 = v => v == null ? null : Math.round(v * 10) / 10, r2 = v => v == null ? null : Math.round(v * 100) / 100;
+  const x = { lane, laneY: ly, close: r2(t.close), score: t.score, points: t.points, pivot20: r2(t.pivot20), distPivot: r1(t.distPivot), range15: r1(t.range15), volRatio: r2(t.volRatio),
+    ret20: r1(t.ret20), toMa10: r1(t.toMa10), turnoverCr: r1(t.turnoverCr), risk15: r1(t.risk15), low15: r2(t.low15), fromHigh: r1(t.fromHigh), aboveLow: r1(t.aboveLow), lowFloat: t.turnoverCr < k.LOWFLOAT_CR };
+  if (lane === "TRIGGERED") { x.pivotY = r2(y.pivot20); x.overPivotY = r1((t.close / y.pivot20 - 1) * 100); }
+  return tbaseRow(x, ymd(c[i].date));
 }
-// tonight's results come from the website's nightly file (data/tightbase.json), so the app and the site show the same list
+function tbaseSort(a, b) {
+  const rs = s => (typeof STOCKS !== "undefined" && STOCKS && STOCKS.s && STOCKS.s[s] ? STOCKS.s[s].rs || 0 : 0);
+  return (TBASE_LANE_ORDER[a.lane] - TBASE_LANE_ORDER[b.lane]) || (b.score - a.score) || (rs(b.symbol) - rs(a.symbol))
+    || (Math.abs(a.distPivot - TBASE_CFG.RANK_TARGET_DIST) - Math.abs(b.distPivot - TBASE_CFG.RANK_TARGET_DIST)) || (a.range15 - b.range15) || ((a.volRatio || 0) - (b.volRatio || 0));
+}
+// tonight's results come from the website's nightly file (data/tightbase.json), so the app and the site show the same lanes
 async function loadTbaseEvening() {
   try {
     const r = await fetch("data/tightbase.json", { cache: "no-cache" }); if (!r.ok) return null;
-    const T = await r.json(), k = TBASE_CFG;
-    const res = Object.entries(T.rows || {}).map(([symbol, x]) => {
-      const trigger = Math.round(x.pivot20 * (1 + k.TRIGGER_BUFFER) * 100) / 100;
-      return { symbol, mode: "tbase", date: T.date, ...x, trigger, sl: x.low15, risk: trigger > x.low15 ? Math.round((trigger - x.low15) / trigger * 1000) / 10 : null,
-        dist: Math.round((trigger / x.close - 1) * 1000) / 10,
-        tags: [x.setup ? `Setup ${x.score}/6` : `Watchlist ${x.score}/6`, x.state, `Range15 ${x.range15}%`, `${x.fromHigh}% from 52w high`, x.lowFloat ? "low-float style" : null].filter(Boolean) };
-    });
-    res.sort((a, b) => (b.setup - a.setup) || (b.score - a.score) || ((STOCKS && STOCKS.s && STOCKS.s[b.symbol] ? STOCKS.s[b.symbol].rs || 0 : 0) - (STOCKS && STOCKS.s && STOCKS.s[a.symbol] ? STOCKS.s[a.symbol].rs || 0 : 0)) || (a.range15 - b.range15));
+    const T = await r.json(); if (T.version !== 3) return null;
+    const res = Object.entries(T.rows || {}).map(([symbol, x]) => ({ symbol, ...tbaseRow(x, T.date) }));
+    res.sort(tbaseSort);
     return { results: res, tally: null, date: T.date };
   } catch { return null; }
 }
@@ -4954,11 +4959,11 @@ function scanRowEl(r) {
     row.innerHTML = `<b></b><span class="itags"></span><span class="ilev"></span><span class="vdist"></span>`;
     row.querySelector("b").textContent = r.symbol;
     const tg = row.querySelector(".itags");
-    r.tags.forEach((t, k) => { const sp = document.createElement("span"); sp.className = "tag" + (k === 0 && r.setup ? " ib" : t === "Triggered" ? " pd" : ""); sp.textContent = t; tg.appendChild(sp); });
-    row.querySelector(".ilev").textContent = `Pivot \u20B9${r.pivot20.toFixed(2)} \u00B7 15d low \u20B9${r.low15.toFixed(2)} \u00B7 risk to 15d low ${r.risk15.toFixed(1)}% \u00B7 \u20B9${r.turnoverCr} Cr/day`;
+    r.tags.forEach((t, k) => { const sp = document.createElement("span"); sp.className = "tag" + (k === 0 ? (r.lane === "READY" ? " ib" : r.lane === "TRIGGERED" ? " pd" : "") : ""); sp.textContent = t; tg.appendChild(sp); });
+    row.querySelector(".ilev").textContent = `Pivot \u20B9${r.pivot20.toFixed(2)} \u00B7 15d low \u20B9${r.low15.toFixed(2)} \u00B7 risk to 15d low ${r.risk15.toFixed(1)}% \u00B7 Ret20 ${r.ret20}% \u00B7 \u20B9${r.turnoverCr} Cr/day`;
     const dt = row.querySelector(".vdist");
-    dt.textContent = r.state === "Triggered" ? "Triggered (closed above yesterday\u2019s pivot)" : r.state === "Fell back" ? "Fell back below 90% of pivot" : r.dist <= 0 ? `${Math.abs(r.dist).toFixed(1)}% above pivot` : `${r.dist.toFixed(1)}% to pivot`;
-    if (r.state === "Triggered" || r.dist <= 0) dt.classList.add("up"); else if (r.state === "Fell back") dt.classList.add("down");
+    dt.textContent = r.lane === "TRIGGERED" ? "Triggered today \u2014 already moved" : `${Math.abs(r.distPivot).toFixed(1)}% ${r.distPivot <= 0 ? "below" : "above"} pivot`;
+    if (r.lane === "TRIGGERED") dt.classList.add("up");
     return row;
   }
   if (r.mode === "rvol") {
@@ -5083,7 +5088,7 @@ function vcpModeUI() {
     return;
   }
   if (m === "tbase") {
-    $("vDesc").textContent = "Tight-base momentum breakout screen \u2014 strong uptrends forming tight bases near their highs, inspired by public swing-trading methods. Template score 0\u20136: within 25% of the 52-week high, above a rising 30-day average, 10-day above 30-day, 50%+ above the 52-week low, not more than 12% above the 10-day. Setup = score 5+, close within 10% of the prior 20-session high and a 15-session range of 18% or less. Score 4\u20135 non-setups are listed as a watchlist. Educational shortlist, not a recommendation; not affiliated with or endorsed by any individual trader. Breakouts can fail; low-liquidity stocks can gap through stop levels.";
+    $("vDesc").textContent = "Pre-breakout tight-base screen \u2014 strong uptrends still in their base, below the pivot, before any breakout; inspired by public swing-trading methods. READY: template score 5+, between 8% below and 1.5% above the prior 20-session high, 15-session range 20% or less, 5/50-day volume 1.1 or less, up no more than 20% in 20 sessions, no more than 6% above the 10-day. FORMING: the same with score 4+ and up to 10% below the pivot. TRIGGERED: ready or forming yesterday and closed above that pivot today \u2014 already moved, listed last for follow-through only. Most such stocks will not break out soon, or at all; an educational watchlist, not a signal to buy, and not affiliated with or endorsed by any individual trader.";
     try { localStorage.setItem("gc:vcpmode", m); } catch {}
     if (typeof eveUI === "function") eveUI();
     return;
@@ -5236,7 +5241,7 @@ function scanItem(r) {
           : r.mode === "vcp2"
           ? `VCP ${r.grade}${r.score}: pivot \u20B9${r.pivot.toFixed(2)} SL \u20B9${r.sl.toFixed(2)} (${r.depths.map(d => d.toFixed(0)).join("\u2192")}%${r.rsRank !== null ? `, RS ${r.rsRank}` : ""})`
           : r.mode === "tbase"
-          ? `Tight base ${r.score}/6${r.state ? ` (${r.state})` : ""}: pivot \u20B9${r.pivot20.toFixed(2)}, 15d low \u20B9${r.low15.toFixed(2)}, range15 ${r.range15}%`
+          ? `Pre-breakout ${r.lane} ${r.score}/6: pivot \u20B9${r.pivot20.toFixed(2)} (${r.distPivot}%), 15d low \u20B9${r.low15.toFixed(2)}, range15 ${r.range15}%`
           : r.mode === "rvol"
           ? `RVOL breakout ${fmtD(r.bDate)}: level \u20B9${r.level.toFixed(2)} SL \u20B9${r.sl.toFixed(2)} (RVOL ${r.rvol}\u00D7, +${r.move}%)`
           : r.mode === "india"
@@ -5261,7 +5266,7 @@ $("vWatch").onclick = () => {
 };
 /* ── Scanner watchlists: one list per scanner style, items keep the full scan result ── */
 const SCAN_LIST_LABELS = { ep: "Episodic pivots", bottom: "Bottom finder", kell: "First base after the turn", qulla: "Qullamaggie setups", start: "Manas \u00B7 tomorrow\u2019s watchlist", startlive: "Manas \u00B7 entries (3 days)", tight: "Tight near highs", undercut: "Undercut & rally",
-  smc: "Smart Money (CHoCH + gap)", flag: "Daily flag", manas: "Manas setups", india: "India momentum", rvol: "RVOL breakout", tbase: "Tight-base breakouts", vcp: "VCP", base: "Base patterns", canslim: "CAN SLIM", draw: "Draw a pattern", learned: "Learned" };
+  smc: "Smart Money (CHoCH + gap)", flag: "Daily flag", manas: "Manas setups", india: "India momentum", rvol: "RVOL breakout", tbase: "Pre-breakout tight bases", vcp: "VCP", base: "Base patterns", canslim: "CAN SLIM", draw: "Draw a pattern", learned: "Learned" };
 function scanLabel(mode) {
   if (SCAN_LIST_LABELS[mode]) return SCAN_LIST_LABELS[mode];
   const o = [...$("vMode").options].find(x => x.value === mode);

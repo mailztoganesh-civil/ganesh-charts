@@ -1,6 +1,7 @@
-"""Acceptance tests for the tight-base momentum breakout screen.  Run:  python3 tests/test_tightbase.py"""
+"""Acceptance tests for the pre-breakout tight-base screen (v3).  Run:  python3 tests/test_tightbase.py"""
+import copy
+import datetime as dt
 import json
-import math
 import os
 import re
 import sys
@@ -18,7 +19,6 @@ def check(name, cond, info=""):
 
 
 def dates(n):
-    import datetime as dt
     d, out = dt.date(2025, 1, 1), []
     while len(out) < n:
         if d.weekday() < 5:
@@ -27,132 +27,149 @@ def dates(n):
     return out
 
 
-def uptrend_base(n=300, base=15, vol=1_000_000, last=None):
-    """Steady 0.4%/day uptrend from 100, then a tight 3% base for `base` sessions under the high."""
-    c = []
-    p = 100.0
-    for k in range(n - base):
+def base_series(n=300, base=25, vol=1_000_000):
+    """0.4%/day uptrend from 100, then a quiet base (~3% wide, about 2% under its high) for `base` sessions."""
+    c, p = [], 100.0
+    for _ in range(n - base):
         p *= 1.004; c.append(p)
     top = p
     for k in range(base):
-        c.append(top * (0.985 + 0.01 * ((k % 3) / 2)))
-    if last is not None:
-        c[-1] = last
-    h = [x * 1.01 for x in c]; l = [x * 0.99 for x in c]; v = [vol] * n
+        c.append(top * (0.975 + 0.001 * k + 0.004 * (k % 3) / 2))   # drifting gently up inside the base
+    h = [x * 1.006 for x in c]; l = [x * 0.994 for x in c]; v = [vol] * n
     return c, h, l, v
 
 
-# 2. no lookahead: features for D from a truncated series == from the full series at index D
-c, h, l, v = uptrend_base(320)
-D = 290
+# 7. no lookahead
+c, h, l, v = base_series(320)
+D = 300
 full = T.features(c, h, l, v, D)
-trunc = T.features(c[:D + 1], h[:D + 1], l[:D + 1], v[:D + 1], D)
-check("no lookahead: truncated series gives identical features", full == trunc)
-c2 = c[:D + 1] + [x * 5 for x in c[D + 1:]]                    # wild future bars must not change D
-check("no lookahead: changing future bars does not change date D", T.features(c2, h, l, v, D) == full)
+check("7 no lookahead: truncated series gives identical features", full == T.features(c[:D + 1], h[:D + 1], l[:D + 1], v[:D + 1], D))
+c2 = c[:D + 1] + [x * 5 for x in c[D + 1:]]
+check("7 no lookahead: changing later bars does not change date D", T.features(c2, h, l, v, D) == full)
 
-# the base fixture is a template setup
-c, h, l, v = uptrend_base(300)
+c, h, l, v = base_series(300)
 f = T.features(c, h, l, v, 299)
-check("fixture: 6/6 template, setup", f["score"] == 6 and f["setup"], json.dumps({k: f[k] for k in ("score", "range15")}))
+check("fixture: quiet base under the pivot is READY", T.lane_of(f) == "READY",
+      json.dumps({k: round(f[k], 2) if isinstance(f[k], float) else f[k] for k in ("score", "distPivot", "range15", "volRatio", "ret20", "toMa10")}))
 
-# 5. state transitions
+# 4. triggered separation
 ds = dates(300)
-c, h, l, v = uptrend_base(300)
-yday = T.features(c, h, l, v, 298)
-r = T.scan_symbol(ds, c, h, l, v, ds[-1])
-check("state: setup yesterday, still a setup today -> Watching", r and r["state"] == "Watching", r and r["state"])
-cT = c[:-1] + [yday["pivot20"] * 1.02]; hT = h[:-1] + [cT[-1] * 1.005]; lT = l[:-1] + [cT[-2]]
+y = T.features(c, h, l, v, 298)
+check("4 fixture: READY yesterday", T.lane_of(y) == "READY")
+cT = c[:-1] + [y["pivot20"] * 1.03]; hT = h[:-1] + [cT[-1] * 1.005]; lT = l[:-1] + [c[-2]]
 r = T.scan_symbol(ds, cT, hT, lT, v, ds[-1])
-check("state: New -> Triggered (close above yesterday's pivot20)", r and r["state"] == "Triggered", r and r["state"])
-cF = c[:-1] + [yday["pivot20"] * 0.85]; hF = h[:-1] + [c[-2]]; lF = l[:-1] + [cF[-1] * 0.99]
-r = T.scan_symbol(ds, cF, hF, lF, v, ds[-1])
-check("state: New -> Fell back (close below 0.90 x yesterday's pivot20)", r and r["state"] == "Fell back", r and r["state"])
-# New: yesterday not a setup (range too wide), today it is
-cN, hN, lN, vN = uptrend_base(301, base=16)
-lN[-16] = lN[-16] * 0.80                                        # one deep low 16 sessions back: inside yesterday's 15-day range only
-yN, tN = T.features(cN, hN, lN, vN, 299), T.features(cN, hN, lN, vN, 300)
-r = T.scan_symbol(dates(301), cN, hN, lN, vN, dates(301)[-1])
-check("state: first day as a setup -> New", (not yN["setup"]) and tN["setup"] and r["state"] == "New",
-      f"y {yN['setup']} {yN['range15']:.1f} t {tN['setup']} {tN['range15']:.1f} {r and r['state']}")
+check("4 triggered: READY yesterday + close above yesterday's pivot -> TRIGGERED only", r and r["lane"] == "TRIGGERED" and r["laneY"] == "READY", r and r["lane"])
+cd = T.card({"date": ds[-1], "rows": {"TRG": r}}, 65, {"TRG": {"rs": 99}}, {}, lambda s: None, {})
+check("4 triggered: in the TRIGGERED strip, absent from READY / FORMING and their counts",
+      [x["symbol"] for x in cd["triggered"]] == ["TRG"] and not cd["ready"] and not cd["forming"] and cd["counts"]["ready"] == 0 and cd["counts"]["forming"] == 0)
+check("4 triggered: never promoted", not cd["promote"])
 
-# 6. edge cases
-c, h, l, v = uptrend_base(259)
-check("edge: < 260 bars excluded silently", T.scan_symbol(dates(259), c, h, l, v, dates(259)[-1]) is None)
-c, h, l, v = uptrend_base(300, vol=0)
-v = [0] * 300
-r = T.features(c, h, l, v, 299)
-check("edge: zero volume does not crash (vol ratio None, turnover 0)", r["volRatio"] is None and r["turnoverCr"] == 0)
-c, h, l, v = uptrend_base(300)
-v[-30:] = [0] * 30
-check("edge: zero-volume days inside the window are fine", T.features(c, h, l, v, 299)["volRatio"] is not None)
-check("edge: no bar tonight (delisted / suspended) -> excluded", T.scan_symbol(dates(300), c, h, l, v, "2099-01-01") is None)
+# 3. pre-move purity: each guard rail on its own
+for k, bad in (("distPivot", 1.6), ("ret20", 20.5), ("toMa10", 6.2), ("range15", 20.5), ("volRatio", 1.2)):
+    g = dict(f); g[k] = bad
+    check(f"3 purity: {k} = {bad} leaves READY and FORMING", T.lane_of(g) is None)
+g = dict(f); g["score"] = 4
+check("lanes: score 4 inside the band is FORMING, not READY", T.lane_of(g) == "FORMING")
+g = dict(f); g["distPivot"] = -9.0
+check("lanes: 9% below the pivot is FORMING (READY band starts at -8%)", T.lane_of(g) == "FORMING")
+
+
+def row(lane="READY", score=6, dist=-2.0, turnover=50.0, low15=96.0, pivot=101.0, rng=8.0, vr=0.8):
+    return {"lane": lane, "laneY": None, "close": 100.0, "score": score, "points": [True] * score + [False] * (6 - score), "pivot20": pivot,
+            "distPivot": dist, "range15": rng, "volRatio": vr, "ret20": 5.0, "toMa10": 1.0, "turnoverCr": turnover, "risk15": 4.0,
+            "low15": low15, "fromHigh": -3.0, "aboveLow": 80.0, "lowFloat": turnover < 10}
+
+
+none = lambda s: None
+# 2. cap
+big = {"date": "d", "eligible": 2000, "rows": {f"S{k:03d}": row(dist=-(k % 8)) for k in range(500)}}
+stk = {s: {"rs": 95} for s in big["rows"]}
+for b, cap in ((65, 30), (50, 15), (30, 10)):
+    cd = T.card(big, b, stk, {}, none, {})
+    check(f"2 cap: breadth {b} shows exactly {cap} of 500 and the header says so",
+          len(cd["ready"]) == cap and cd["header"].startswith(f"Top {cap} of 500 ready") and cd["counts"]["ready"] == 500, cd["header"])
+cfg2 = copy.deepcopy(T.CFG); cfg2["CAPS"] = [[0, 999]]
+check("2 cap: headline never > 60 even with misconfigured caps", len(T.card(big, 80, stk, {}, none, {}, cfg=cfg2)["ready"]) == 60)
+
+# 1. counts
+fx = {"date": "d", "eligible": 2000, "rows": {**{f"R{k}": row() for k in range(12)}, **{f"F{k}": row("FORMING", 4) for k in range(7)},
+                                               **{f"T{k}": row("TRIGGERED") for k in range(13)}}}
+stk = {s: {"rs": 95} for s in fx["rows"]}
+for b in (65, 50, 30):
+    cd = T.card(fx, b, stk, {}, none, {})
+    c_ = cd["counts"]
+    ok = (c_["readyShown"] == len(cd["ready"]) and c_["formingShown"] == len(cd["forming"]) and c_["triggeredShown"] == len(cd["triggered"])
+          and cd["header"] == f"Top {c_['readyShown']} of {c_['ready']} ready · {c_['forming']} forming (watchlist) · breadth {b}/100"
+          and c_["ready"] == 12 and c_["forming"] == 7 and c_["triggered"] == 13 and c_["triggeredShown"] == 10)
+    sy = [set(x["symbol"] for x in cd[k]) for k in ("ready", "forming", "triggered")]
+    check(f"1 counts at breadth {b}: header = lane objects = table rows; lanes disjoint", ok and not (sy[0] & sy[1] or sy[0] & sy[2] or sy[1] & sy[2]), cd["header"])
+check("1 counts: no summed total in the card's counts", "total" not in json.dumps(T.card(fx, 65, stk, {}, none, {})["counts"]))
+
+# 5. regime
+for b, cap, ban, prom, form in ((65, 30, None, True, True), (50, 15, "Selective regime", False, False), (30, 10, "Counter-trend regime", False, False)):
+    cd = T.card(fx, b, stk, {}, none, {})
+    banner_ok = cd["regime"]["banner"] is None if ban is None else ban in (cd["regime"]["banner"] or "")
+    check(f"5 regime {b}: cap {cap}, banner, promotion {'on' if prom else 'off'}, FORMING {'shown' if form else 'hidden (count kept)'}",
+          cd["counts"]["cap"] == cap and banner_ok and bool(cd["promote"]) == prom and bool(cd["forming"]) == form and cd["counts"]["forming"] == 7)
+check("5 regime 30: list greyed", T.card(fx, 30, stk, {}, none, {})["regime"]["grey"])
+
+# 6. shortlist gates
+g6 = {"date": "d", "rows": {"GOOD": row(), "LOWTURN": row(turnover=5.0), "LOWRS": row(), "RESULTS": row(), "WIDE": row(low15=90.0), "FORM": row("FORMING", 4)}}
+st6 = {s: {"rs": 95} for s in g6["rows"]}; st6["LOWRS"]["rs"] = 85
+cd = T.card(g6, 65, st6, {}, lambda s: 10 if s == "RESULTS" else None, {})
+prom = {x["symbol"] for x in cd["promote"]}
+by = {x["symbol"]: x for x in cd["ready"] + cd["forming"]}
+check("6 gates: only the READY row passing every gate is promoted", prom == {"GOOD"}, str(prom))
+check("6 gates: turnover Rs 5 Cr not promoted, tagged low-float", by["LOWTURN"]["lowFloat"] and "LOWTURN" not in prom)
+check("6 gates: RS 85 / results in 10 days / risk > 6% not promoted",
+      "RS < 90" in by["LOWRS"]["notPromoted"] and any("results" in w for w in by["RESULTS"]["notPromoted"]) and "risk > 6%" in by["WIDE"]["notPromoted"])
+check("6 gates: FORMING never promoted", "FORM" not in prom)
+
+# ranking
+rk = {"date": "d", "rows": {"A": row(dist=-6), "B": row(dist=-2.2), "C": row(score=5, dist=-2), "D": row(dist=-2.2, rng=5)}}
+order = [x["symbol"] for x in T.card(rk, 65, {s: {"rs": 95} for s in rk["rows"]}, {}, none, {})["ready"]]
+check("ranking: score, RS, closest to 2% below pivot, range, volume", order == ["D", "B", "A", "C"], str(order))
+
+# 8. edge cases
+c, h, l, v = base_series(259)
+check("8 edge: < 260 bars excluded silently", T.scan_symbol(dates(259), c, h, l, v, dates(259)[-1]) is None)
+c, h, l, v = base_series(300); v = [0] * 300
+fz = T.features(c, h, l, v, 299)
+check("8 edge: all-zero volume is safe (no lane, no crash)", fz["volRatio"] is None and T.lane_of(fz) is None)
+c, h, l, v = base_series(300); v[-30:] = [0] * 30
+check("8 edge: zero-volume days inside the window are fine", T.features(c, h, l, v, 299)["volRatio"] is not None)
+check("8 edge: no bar tonight (delisted / suspended) -> excluded", T.scan_symbol(dates(300), c, h, l, v, "2099-01-01") is None)
 try:
-    import pandas as pd
     import numpy as np
-    idx = pd.to_datetime(dates(300))
-    cc, hh, ll, vv = uptrend_base(300)
-    P = {"C": pd.DataFrame({"AAA": cc, "BBB": [np.nan] * 290 + cc[-10:], "ETF1": cc}, index=idx)}
-    P["H"] = pd.DataFrame({"AAA": hh, "BBB": [np.nan] * 290 + hh[-10:], "ETF1": hh}, index=idx)
-    P["L"] = pd.DataFrame({"AAA": ll, "BBB": [np.nan] * 290 + ll[-10:], "ETF1": ll}, index=idx)
-    P["V"] = pd.DataFrame({"AAA": vv, "BBB": [np.nan] * 300, "ETF1": vv}, index=idx)
-    out = T.scan(P, pd.Series({"AAA": True, "BBB": True, "ETF1": False}))
-    check("edge: panel scan — new listing and ETF skipped, company kept", list(out["rows"]) == ["AAA"] and out["eligible"] == 1, str(list(out["rows"])))
+    import pandas as pd
+    idx = pd.to_datetime(dates(300)); cc, hh, ll, vv = base_series(300)
+    P = {k: pd.DataFrame({"AAA": a, "NEW": [np.nan] * 290 + a[-10:], "ETF1": a, "DEAD": a[:-5] + [np.nan] * 5}, index=idx)
+         for k, a in (("C", cc), ("H", hh), ("L", ll), ("V", vv))}
+    out = T.scan(P, pd.Series({"AAA": True, "NEW": True, "ETF1": False, "DEAD": True}))
+    check("8 edge: panel scan keeps the company, skips new listing / ETF / delisted", list(out["rows"]) == ["AAA"], str(list(out["rows"])))
 except ImportError:
-    print("SKIP pandas panel test (pandas missing)")
+    print("SKIP pandas panel test")
 
+# 3 + 1 over tonight's full output, if present
+p = os.path.join(ROOT, "data", "tightbase.json")
+if os.path.exists(p):
+    TBj = json.load(open(p, encoding="utf-8"))
+    if TBj.get("version") == 3:
+        bad = [s for s, x in TBj["rows"].items() if x["lane"] in ("READY", "FORMING") and (x["distPivot"] > 1.5 or x["ret20"] > 20 or x["toMa10"] > 6)]
+        check(f"3 purity over tonight's {TBj['date']} output ({len(TBj['rows'])} rows): no READY/FORMING row past the guard rails", not bad, str(bad[:5]))
+        check("1 tonight: every row in exactly one lane", all(x["lane"] in ("READY", "FORMING", "TRIGGERED") for x in TBj["rows"].values()))
+    else:
+        print("SKIP tonight's purity check (data/tightbase.json is still the v2 file; runs after the nightly job)")
 
-# fixtures for card(): 3 rows
-def row(score=6, setup=True, state="New", turnover=50.0, close=100.0, pivot=101.0, low15=96.0, rng=8.0):
-    return {"close": close, "score": score, "points": [True] * score + [False] * (6 - score), "setup": setup, "template": score == 6,
-            "state": state, "pivot20": pivot, "pivotY": pivot, "low15": low15, "range15": rng, "fromHigh": -1.0, "aboveLow": 80.0,
-            "toMa10": 2.0, "volRatio": 0.8, "turnoverCr": turnover, "risk15": 4.0, "lowFloat": turnover < 10}
-
-
-TB = {"date": "2026-12-24", "eligible": 2000, "rows": {
-    "GOOD": row(), "LOWTURN": row(turnover=5.0), "LOWRS": row(), "RESULTS": row(), "WIDE": row(low15=90.0),
-    "FIVE": row(score=5), "WATCH": row(score=4, setup=False, state=None)}}
-stocks = {s: {"rs": 95, "i": "Ind A"} for s in TB["rows"]}
-stocks["LOWRS"]["rs"] = 85
-also = {"GOOD": ["Flag", "Cup / flat base", "Flag"]}
-rd = lambda s: 10 if s == "RESULTS" else None
-sr = {"Ind A": (3, 70)}
-
-# 3. regime gate
-c65 = T.card(TB, 65, stocks, also, rd, sr)
-c50 = T.card(TB, 50, stocks, also, rd, sr)
-c30 = T.card(TB, 30, stocks, also, rd, sr)
-check("regime 65: no banner, full list, watchlist shown", c65["regime"]["banner"] is None and len(c65["rows"]) == 6 and len(c65["watchlist"]) == 1)
-check("regime 50: selective banner, only 6/6 rows, watchlist hidden, no promotion",
-      c50["regime"]["banner"].startswith("Selective regime") and all(r["score"] == 6 for r in c50["rows"]) and not c50["watchlist"] and not c50["promote"])
-check("regime 30: counter-trend banner, greyed, no promotion even for RS 95 setups",
-      c30["regime"]["banner"].startswith("Counter-trend regime") and c30["regime"]["grey"] and not c30["promote"] and len(c30["rows"]) == 6)
-# 4. shortlist gates unchanged
-prom = {r["symbol"] for r in c65["promote"]}
-check("gates at 65: only rows passing RS 90 / risk 6% / Rs 10 Cr / no results in 21d are promoted", prom == {"GOOD", "FIVE"}, str(prom))
-byS = {r["symbol"]: r for r in c65["rows"]}
-check("gates: turnover Rs 5 Cr not promoted and tagged low-float", "LOWTURN" not in prom and byS["LOWTURN"]["lowFloat"])
-check("gates: RS 85 not promoted", "LOWRS" not in prom and "RS < 90" in byS["LOWRS"]["notPromoted"])
-check("gates: results in 10 days not promoted", "RESULTS" not in prom and any("results" in x for x in byS["RESULTS"]["notPromoted"]))
-check("gates: risk > 6% not promoted", "WIDE" not in prom and "risk > 6%" in byS["WIDE"]["notPromoted"])
-check("gates: watchlist rows never promoted", "WATCH" not in prom)
-# 1. counts reconcile + dedupe
-check("counts: header rows = table rows, stocks = distinct symbols",
-      c65["counts"]["rows"] == len(c65["rows"]) and c65["counts"]["stocks"] == len({r["symbol"] for r in c65["rows"]}))
-check("dedupe: 'Also in' lists each other scanner once", byS["GOOD"]["alsoIn"] == ["Cup / flat base", "Flag"], str(byS["GOOD"]["alsoIn"]))
-dup = dict(c65); dup_rows = c65["rows"] + [c65["rows"][0]]
-check("counts: a duplicated symbol makes unique < rows", len({r["symbol"] for r in dup_rows}) == len(dup_rows) - 1)
-# ranking: setup first, score desc, RS desc, range asc
-c_ = T.card({"date": "x", "rows": {"A": row(score=5, rng=5), "B": row(score=6, rng=12), "C": row(score=6, rng=6)}}, 65, {k: {"rs": 95} for k in "ABC"}, {}, lambda s: None, {})
-check("ranking: setup, then score desc, then RS, then range15 asc", [r["symbol"] for r in c_["rows"]] == ["C", "B", "A"], str([r["symbol"] for r in c_["rows"]]))
-
-# 8. copy check: no individual trader named in the new UI / module
+# 8. copy
 src = open(os.path.join(ROOT, ".github", "workflows", "tightbase.py"), encoding="utf-8").read()
 js = open(os.path.join(ROOT, "market.js"), encoding="utf-8").read()
 m = re.search(r"/\* ── tight-base.*?/\* ── end tight-base ── \*/", js, re.S)
-ui = (m.group(0) if m else "") + json.dumps({k: getattr(T, k) for k in ("NAME", "SUBTITLE", "DISCLAIMER")})
-check("copy: tight-base UI block found in market.js", bool(m))
-check("copy: no trader's name or handle in the new UI or module", not re.search(r"manas|arora|@\w+", (src + ui), re.I))
+appjs = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+m2 = re.search(r"/\* ─+ Pre-breakout tight-base screen.*?// tonight's results come from the website", appjs, re.S)
+check("8 copy: UI blocks found in market.js and app.js", bool(m) and bool(m2))
+ui = (m.group(0) if m else "") + (m2.group(0) if m2 else "") + json.dumps({k: getattr(T, k) for k in ("NAME", "SUBTITLE", "DISCLAIMER", "TRIGGERED_LABEL")})
+check("8 copy: no trader's name or handle in the new UI or module", not re.search(r"manas|arora|@\w+", src + ui, re.I))
 
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)
