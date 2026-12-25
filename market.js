@@ -5,7 +5,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let B = null, S = null, SC = null;
-let btShown = 20, hlWin = "1m", hlRange = 63, indShown = 15, rsShown = 60;
+let btShown = 20, hlWin = "1m", hlRange = 63, indShown = 15, rsShown = 60, archShown = 10;
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const fmtD = d => { const [y, m, dd] = d.split("-"); return `${+dd} ${MON[+m - 1]} ${y}`; };      // 24 Dec 2026
 const fmtS = d => { const [, m, dd] = d.split("-"); return `${+dd} ${MON[+m - 1]}`; };             // chart axis only
@@ -14,8 +14,8 @@ const nIN = v => (+v).toLocaleString("en-IN");
 const css = (n, f) => (getComputedStyle(document.documentElement).getPropertyValue(n).trim() || f);
 const tv = s => `https://www.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(s)}`;
 
-// company names from the NSE symbol list (symbols.js, loaded before this file)
-const NAME = (() => { const m = {}; try { for (const [s, n] of NSE_SYMBOLS) m[s] = n.replace(/\s+limited$/i, "").replace(/\s+ltd\.?$/i, ""); } catch {} return m; })();
+// company names (/names.json, written by the nightly site build from Yahoo Finance and the NSE list)
+let NAME = {};
 const coName = s => { const n = NAME[s] || ""; return n && n.replace(/[^a-z0-9]/gi, "").toUpperCase() !== s.replace(/[^a-z0-9]/gi, "").toUpperCase() ? n : ""; };
 
 // members (this device has the app's access key) open stocks in their own Ganesh Charts chart, with ‹ › through the list;
@@ -37,32 +37,7 @@ const BITS = { "1m": 1, "3m": 2, "6m": 4, "52": 8 };
 const WIN = { "1m": ["h1m", "l1m", "1-month"], "6m": ["h6m", "l6m", "6-month"], "52": ["h52", "l52", "52-week"] };
 
 /* ── glossary: tap / hover / focus any dotted term ── */
-const GLOSS = {
-  "breadth score": ["Breadth score (0–100)", "Half from the share of stocks above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed."],
-  "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."],
-  "Monthly thrust": ["Monthly thrust", "Stocks up 25%+ in the last 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad; negative = most big moves are down."],
-  "Up / down 4.5%": ["Up / down 4.5%", "How many stocks rose (fell) 4.5% or more in a single day — a quick read of buying versus selling pressure."],
-  "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."],
-  "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."],
-  "Purple dot": ["Purple dot", "A strong up day on unusually heavy volume (high relative volume) that closes above a recent base. On charts it is drawn as a purple dot; here it is written out."],
-  "Watch": ["Watch · score", "Manas Arora 'strong start' watchlist score, 0–100: a tight, quiet last few days, near the 21-day EMA and the high, on drying volume, from a stock that has made strong starts before. Higher = better candidate for the next session."],
-  "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."],
-  "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."],
-  "Qullamaggie": ["Qullamaggie", "Kristjan Kullamägi's swing setups: a big prior move, then a tight, orderly base above rising short-term averages; the trigger is the break of the base high."],
-  "Manas": ["Manas Arora setups", "Momentum leaders: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal confirmation. The watchlist lists strong-start candidates for the next session; 'entries' are strong starts from the last 3 days."],
-  "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."],
-  "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."],
-  "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."],
-  "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."],
-  "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."],
-  "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."],
-  "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."],
-  "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."],
-  "Trigger": ["Trigger", "The price at which a setup would be confirmed — usually the base or pivot high. It is not a recommendation to buy."],
-  "Risk": ["Risk", "Distance from the trigger down to the scanner's own stop, in %. Smaller = a tighter setup."],
-  "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."],
-  "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."],
-};
+const GLOSS = (() => { try { return JSON.parse(document.getElementById("glossData").textContent); } catch { return {}; } })();   // site/glossary.json, put in the page by the build
 function termKey(t) {
   if (/^IB2\b/.test(t)) return "IB2"; if (/^IB\b/.test(t)) return "IB";
   if (/^Purple dot/.test(t)) return "Purple dot"; if (/^Watch\b/.test(t)) return "Watch";
@@ -116,22 +91,36 @@ $("themeBtn").onclick = () => {
 
 async function getJson(p) { try { const r = await fetch(`${p}?t=${Math.floor(Date.now() / 600000)}`); return r.ok ? await r.json() : null; } catch { return null; } }
 (async () => {
-  [B, S, SC] = await Promise.all([getJson("/data/breadth.json"), getJson("/data/stocks.json"), getJson("/data/scans.json")]);
+  let N;
+  [B, S, SC, N] = await Promise.all([getJson("/data/breadth.json"), getJson("/data/stocks.json"), getJson("/data/scans.json"), getJson("/names.json")]);
+  NAME = N || {};
   renderAll();
   if (pendingSec) { const s = pendingSec; pendingSec = null; scrollToSec(s); }
 })();
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function chip(sym, label, list) {
-  const a = stockLink(el("a"), sym, list);
-  a.append(el("b", null, sym)); if (label) a.append(" ", el("span", null, label)); return a;
+  const a = stockLink(el("a"), sym, list), id = el("span", "sym"), nm = coName(sym);
+  id.append(el("b", null, sym)); if (nm) id.append(el("small", null, nm));
+  a.append(id); if (label) a.append(el("span", "v", label)); return a;
 }
-function chips(box, arr, fmt, limit) { box.innerHTML = ""; const L = arr.map(x => x[0]); arr.slice(0, limit || arr.length).forEach(([s, v]) => box.append(chip(s, fmt(v), L))); }
+// compact rows (symbol, company, value); long lists get a "Show more" button instead of an endless wall
+function chips(box, arr, fmt, limit, step) {
+  box.innerHTML = ""; const L = arr.map(x => x[0]); let n = limit || arr.length;
+  const more = el("button", "more"); more.type = "button";
+  const draw = () => {
+    box.querySelectorAll("a").forEach(a => a.remove());
+    arr.slice(0, n).forEach(([s, v]) => box.insertBefore(chip(s, fmt(v), L), more));
+    more.hidden = n >= arr.length; more.textContent = `Show more (${arr.length - n} more)`;
+  };
+  more.onclick = () => { n += step || 48; draw(); };
+  box.append(more); draw();
+}
 function panel(host, title, arr, fmt, note) {
   host.innerHTML = "";
   const p = el("div", "panel"), h = el("div", "ph"), x = el("button", null, "Close");
   h.append(el("b", null, title), x); x.onclick = () => { host.innerHTML = ""; };
-  const c = el("div", "chips"); chips(c, arr, fmt);
+  const c = el("div", "chips"); chips(c, arr, fmt, 30);
   if (!arr.length) c.append(el("span", "empty", "No stocks."));
   p.append(h); if (note) p.append(el("p", "small", note)); p.append(c); host.append(p); p.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -143,7 +132,7 @@ function readOf(r) { const p50 = pct(r.a50, r.b50), score = Math.round(0.5 * p50
 function renderAll() {
   const R = rows();
   if (!R.length) return;
-  renderHero(R); renderPulse(R); renderTable(); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
+  renderHero(R); renderPulse(R); renderTable(); renderArchive(R); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderScans();
   renderSteps(R); renderUniverse(R);
 }
 
@@ -167,7 +156,7 @@ function renderUniverse(R) {
 /* ── the 4-step read: Market → Sectors → Stocks → Setups ── */
 const V = {};
 const TABS = ["market", "sectors", "stocks", "setups"];
-const TAB_OF = { pulse: "market", table: "market", hl: "market", heat60: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
+const TAB_OF = { pulse: "market", table: "market", hl: "market", heat60: "market", archive: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
 const TITLES = { market: "Step 1 · Market breadth tonight — Ganesh Charts", sectors: "Step 2 · Leading and turnaround industries — Ganesh Charts", stocks: "Step 3 · Relative-strength leaders — Ganesh Charts", setups: "Step 4 · Tonight's breakout setups — Ganesh Charts" };
 function setHtml(id, h) { const e = $(id); if (e) e.innerHTML = h; }
 function setText(id, t) { const e = $(id); if (e) e.textContent = t; }
@@ -193,6 +182,7 @@ function renderSteps(R) {
 /* ── routing: /market/ /sectors/ /stocks/ /setups/ (real URLs) and the old #market … #scans links ── */
 let navTop = 0, pendingSec = null;
 function scrollToSec(id) {
+  if (!$(id) && /^read-/.test(id) && rows().length) { archShown = rows().length; renderArchive(rows()); }
   const t = $(id); if (!t) return false;
   const nav = document.querySelector("nav.tabs");
   window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - nav.offsetHeight - 12, behavior: "smooth" }); return true;
@@ -215,6 +205,7 @@ function route(first) {
   if (TABS.includes(h)) return showTab(h, null, true);
   if (TAB_OF[h]) return showTab(TAB_OF[h], h);
   if (/^scan-/.test(h)) return showTab("setups", h);
+  if (/^read-\d{4}-\d\d-\d\d$/.test(h)) return showTab("market", h);
   if (p) return showTab(p, null, first);           // a shared /sectors/ link opens at step 2
   if (first) showTab(document.documentElement.dataset.tab || "market", null, false);
   else showTab("market", null, false);
@@ -248,17 +239,36 @@ function renderHero(R) {
 }
 function renderPulse(R) {
   const t = R[0], p50 = pct(t.a50, t.b50), p200 = pct(t.a200, t.b200), p20 = pct(t.a20, t.b20), th = t.thU - t.thD;
+  const y = R[1], dl = (now, was, unit) => y == null ? "" : `${sgn(now - was)}${unit || ""} vs ${fmtS(y.d)}`;
   $("pulseNote").textContent = `${fmtD(t.d)} · ${nIN(t.n)} NSE stocks and ETFs traded.`;
   const box = $("tiles"); box.innerHTML = "";
-  const tile = (lab, val, sub, cls, term) => { const d = el("div", "tile"), sm = el("small"); sm.append(term ? termEl(lab, term) : lab); d.append(sm); d.append(el("b", cls, val), el("span", null, sub)); box.append(d); };
+  const tile = (lab, val, sub, cls, term, delta) => { const d = el("div", "tile"), sm = el("small"); sm.append(term ? termEl(lab, term) : lab); d.append(sm); d.append(el("b", cls, val), el("span", null, sub)); if (delta) d.append(el("span", "vdelta", delta)); box.append(d); };
+  if (y) { const a = readOf(t), b = readOf(y); tile("Breadth score", `${a.score}/100`, a.word, a.word === "Strong" ? "up" : a.word === "Weak" ? "down" : "", "breadth score", dl(a.score, b.score)); }
   tile("Up 4.5%+ today", nIN(t.up45), `down 4.5%+: ${nIN(t.dn45)}`, t.up45 > t.dn45 ? "up" : "down", "Up / down 4.5%");
-  tile("1-month highs vs lows", `${nIN(t.h1m)} / ${nIN(t.l1m)}`, t.h1m > t.l1m ? "highs lead" : "lows lead", t.h1m > t.l1m ? "up" : "down");
+  tile("1-month highs vs lows", `${nIN(t.h1m)} / ${nIN(t.l1m)}`, t.h1m > t.l1m ? "highs lead" : "lows lead", t.h1m > t.l1m ? "up" : "down", null, y ? `was ${nIN(y.h1m)} / ${nIN(y.l1m)}` : "");
   tile("52-week highs vs lows", `${nIN(t.h52)} / ${nIN(t.l52)}`, "intraday", t.h52 > t.l52 ? "up" : "down");
   tile("Above 20-day avg", `${p20}%`, `${nIN(t.a20)} of ${nIN(t.a20 + t.b20)}`, p20 >= 50 ? "up" : "down");
-  tile("Above 50-day avg", `${p50}%`, `${nIN(t.a50)} of ${nIN(t.a50 + t.b50)}`, p50 >= 50 ? "up" : "down");
+  tile("Above 50-day avg", `${p50}%`, `${nIN(t.a50)} of ${nIN(t.a50 + t.b50)}`, p50 >= 50 ? "up" : "down", null, y ? dl(p50, pct(y.a50, y.b50), " pts") : "");
   tile("Above 200-day avg", `${p200}%`, `${nIN(t.a200)} of ${nIN(t.a200 + t.b200)}`, p200 >= 50 ? "up" : "down");
   tile("Monthly thrust", sgn(th), `${t.thU} up 25% · ${t.thD} down 25%`, th > 0 ? "up" : th < 0 ? "down" : "", "Monthly thrust");
 }
+
+function renderArchive(R) {
+  const tb = $("arch"); tb.innerHTML = "";
+  const h = tb.createTHead().insertRow();
+  for (const n of ["Date", "Read", "Breadth", "> 50-day", "1M highs / lows", "Thrust"]) { const th = el("th", null, n); th.scope = "col"; h.append(th); }
+  const body = tb.createTBody();
+  R.slice(0, archShown).forEach((r, i) => {
+    const o = readOf(r), tr = body.insertRow(); tr.id = `read-${r.d}`; if (!i) tr.className = "today";
+    const a = el("a", null, fmtD(r.d)); a.href = `/market/#read-${r.d}`; tr.insertCell().append(a);
+    const w = tr.insertCell(); w.textContent = o.word; w.className = o.word === "Strong" ? "up" : o.word === "Weak" ? "down" : "";
+    tr.insertCell().textContent = `${o.score}/100`; tr.insertCell().textContent = `${o.p50}%`;
+    const hl = tr.insertCell(); hl.textContent = `${nIN(r.h1m)} / ${nIN(r.l1m)}`; hl.className = r.h1m >= r.l1m ? "up" : "down";
+    tr.insertCell().textContent = sgn(r.thU - r.thD);
+  });
+  $("archMore").hidden = archShown >= R.length;
+}
+$("archMore").onclick = () => { archShown += 30; renderArchive(rows()); };
 
 function renderTable() {
   const R = B.rows, tb = $("bt"); tb.innerHTML = "";
@@ -400,7 +410,7 @@ function renderRsUp() {
   groups.slice(0, rsuShown).forEach(([name, list]) => {
     list.sort((a, b) => (b[1].rs - b[1].rsw) - (a[1].rs - a[1].rsw));
     const g = el("div", "rsug"), h = el("h4"); h.append(name, " ", el("span", null, `${list.length}`)); const c = el("div", "chips");
-    const L = list.map(x => x[0]); list.forEach(([s, e]) => c.append(chip(s, `RS ${e.rs} (+${e.rs - e.rsw})`, L)));
+    chips(c, list.map(([s, e]) => [s, e]), e => `RS ${e.rs} (+${e.rs - e.rsw})`, 6, 50);
     g.append(h, c); box.append(g);
   });
   if (!arr.length) box.append(el("div", "empty", "No stocks pass — try a smaller rise."));
@@ -417,7 +427,7 @@ function renderMom() {
   const pass = e => e[k] != null && e[k] >= gain && e.t >= 1;
   const arr = stocks(e => pass(e) && (!ind || e.i === ind)).map(([s, e]) => [s, e[k]]).sort((a, b) => b[1] - a[1]);
   $("momNote").textContent = `${arr.length} stocks up ${gain}%+ in ${days} trading days${ind ? ` in ${ind}` : ""}.`;
-  chips($("momChips"), arr, v => `+${v}%`, 200);
+  chips($("momChips"), arr, v => `+${v}%`, 24);
   const box = $("momIndList"); box.innerHTML = "";
   indGroups().map(([i, a]) => ({ i, n: a.length, k: a.filter(([, e]) => pass(e)).length })).filter(x => x.k).map(x => ({ ...x, p: x.k / x.n * 100 }))
     .sort((a, b) => b.p - a.p).slice(0, 12).forEach(x => barRow(box, x.i, `${x.k} of ${x.n}`, x.p, x.p, `${Math.round(x.p)}%`, () => { $("momInd").value = x.i; renderMom(); }));
@@ -429,8 +439,8 @@ function renderRs() {
   const min = parseInt($("rsMin").value) || 1, ind = $("rsInd").value;
   const arr = stocks(e => e.rs >= min && (!ind || e.i === ind)).map(([s, e]) => [s, e.rs]).sort((a, b) => b[1] - a[1]);
   $("rsNote").textContent = `${arr.length} stocks rated ${min}+${ind ? ` in ${ind}` : ""}, of ${nIN(S.rsUniverse)} rated. 99 = beat 99% of them over 12 months, the latest 3 months counting double.`;
-  chips($("rsChips"), arr, v => `RS ${v}`, rsShown);
-  $("rsMore").hidden = arr.length <= rsShown;
+  chips($("rsChips"), arr, v => `RS ${v}`, 24);
+  $("rsMore").hidden = true;
 }
 for (const id of ["rsMin", "rsInd"]) $(id).addEventListener("change", () => { rsShown = 60; renderRs(); });
 $("rsMore").onclick = () => { rsShown += 150; renderRs(); };
@@ -463,8 +473,13 @@ function renderScans() {
     const res = m.results || [];
     const box = el("div", "scan"); box.id = `scan-${k}`;
     const h = el("h4"), nb = el("b", null, name);
-    if (GLOSS[gk]) { const i = el("span", "tinfo", "i"); i.dataset.term = gk; i.tabIndex = 0; i.setAttribute("role", "button"); i.setAttribute("aria-label", `What is ${name}?`); nb.append(i); }
-    h.append(nb, el("span", null, `${res.length} found`));
+
+    const hb = el("button"); hb.type = "button"; hb.append(nb, el("span", null, `${res.length} found`)); h.append(hb);
+    if (GLOSS[gk]) { const i = el("span", "tinfo", "i"); i.dataset.term = gk; i.tabIndex = 0; i.setAttribute("role", "button"); i.setAttribute("aria-label", `What is ${name}?`); h.append(i); }
+    const narrow = matchMedia("(max-width: 640px)").matches, idx = grid.children.length;
+    if (narrow && idx >= 2 && location.hash.slice(1) !== box.id) box.classList.add("fold");
+    hb.setAttribute("aria-expanded", String(!box.classList.contains("fold")));
+    hb.onclick = () => { box.classList.toggle("fold"); hb.setAttribute("aria-expanded", String(!box.classList.contains("fold"))); };
     box.append(h, el("p", null, desc));
     if (!res.length) { box.append(el("div", "empty", "Nothing passes tonight.")); grid.append(box); continue; }
     const tb = el("table", "st"); let shown = 8;

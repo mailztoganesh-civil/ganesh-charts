@@ -12,11 +12,11 @@
 <meta property="og:url" content="https://ganeshcharts.com/">
 <meta property="og:title" content="Tonight: Weak, breadth 27 — Ganesh Charts">
 <meta property="og:description" content="Data to 24 Dec 2026: market weak, breadth 27/100, 34% of NSE stocks above the 50-day, 117 / 474 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
-<meta property="og:image" content="https://ganeshcharts.com/logo-full.png?v=2">
+<meta property="og:image" content="https://ganeshcharts.com/og.png?d=2026-12-24">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tonight: Weak, breadth 27 — Ganesh Charts">
 <meta name="twitter:description" content="Data to 24 Dec 2026: market weak, breadth 27/100, 34% of NSE stocks above the 50-day, 117 / 474 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
-<meta name="twitter:image" content="https://ganeshcharts.com/logo-full.png?v=2">
+<meta name="twitter:image" content="https://ganeshcharts.com/og.png?d=2026-12-24">
 <link rel="icon" href="/icon-192.png?v=2" type="image/png"><link rel="apple-touch-icon" href="/icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:wght@600;700&display=swap" rel="stylesheet">
@@ -252,6 +252,30 @@
     .meter, .meterlab { display: none; } .rgloss { font-size: 13px; margin: 2px 0 0; } .rstats { margin-top: 10px; gap: 6px; }
     .rstats a { padding: 7px 9px; } .rstats b { font-size: 16px; } .rstats small { font-size: 11px; } .rcmp { margin-top: 8px; }
     .hero h1 { font-size: 31px; } }
+  /* compact stock lists (replace the ticker walls) */
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+  .chips a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 10px; white-space: normal; border-radius: 8px; }
+  .chips a .sym { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+  .chips a .sym b { font-weight: 700; } .chips a .sym small { color: var(--sec); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips a > span.v { color: var(--sec); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12.5px; }
+  .chips a.ext::after { align-self: center; }
+  .chips a { min-width: 0; } .rsug { min-width: 0; }
+  .more { min-height: 44px; }
+  .tinfo { position: relative; width: 22px; height: 22px; } .tinfo::before { content: ""; position: absolute; inset: -11px; }
+  .linkbtn { min-height: 40px; }
+  @media (max-width: 640px) { .ghost { width: 42px; height: 42px; } .memb { padding: 11px 12px; } .fcol > a:not(.brand) { padding: 10px 0; }
+    table.st td a { display: inline-block; padding: 12px 0 2px; } }
+  .facts2 { margin: 8px 0 12px; display: grid; gap: 6px; font-size: 14px; }
+  .facts2 div { display: grid; grid-template-columns: 80px 1fr; gap: 10px; } .facts2 dt { font-weight: 600; color: var(--sec); } .facts2 dd { margin: 0; }
+  tr.today td { font-weight: 700; } .bt td a { color: var(--ink); text-decoration: none; }
+  .scan.fold > :not(h4) { display: none; } .scan h4 { align-items: center; } .scan h4 button { all: unset; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; min-height: 40px; align-items: center; }
+  .scan h4 button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+  .scan h4 button::after { content: "\25BE"; color: var(--sec); } .scan.fold h4 button::after { content: "\25B8"; }
+  @media (max-width: 640px) {
+    .seg button { min-height: 44px; padding: 6px 12px; } .pill { min-height: 40px; min-width: 52px; } .hlrow { grid-template-columns: 58px 1fr 56px 1fr 58px; gap: 6px; }
+    .ctl input, .ctl select { min-height: 40px; } .small, .uni { font-size: 13px; } .chips { grid-template-columns: 1fr; }
+    table.st td { padding: 8px 4px; } .heat { grid-template-columns: repeat(10, 1fr); gap: 4px; } .irow { min-height: 48px; } }
+  .vdelta { font-size: 11.5px; color: var(--sec); display: block; }
 </style>
 </head>
 <body>
@@ -348,6 +372,12 @@
       <button type="button" class="more" id="btMore">Show more days</button>
     </details>
   </section>
+  <section class="card" id="archive">
+    <h3>Past nightly reads</h3>
+    <p class="small">Every session's read from the same rules, newest first — how the market got here. Each date has its own link.</p>
+    <div class="twrap"><table class="bt" id="arch"></table></div>
+    <button type="button" class="more" id="archMore">Show older reads</button>
+  </section>
   <a class="nextstep" href="/sectors/" data-go="sectors" data-scroll="1">Next: which sectors are leading <span aria-hidden="true">→</span></a>
 </div>
 
@@ -443,6 +473,12 @@
         <h2>Ganeshraja</h2>
         <p class="arole">Civil Structural Design Engineer</p>
         <p>I built Ganesh Charts to see the whole Indian stock market in one place, every day after the close.</p>
+        <p>Every weekday after the NSE close, the site reads end-of-day prices for every listed stock and works out breadth, industry leadership, relative strength and the scanner setups — the same rules every night, written out on the <a href="/methodology/">methodology page</a>.</p>
+        <dl class="facts2">
+          <div><dt>Data</dt><dd>End-of-day prices from Yahoo Finance for the NSE equity list; industries from Yahoo Finance; quarterly results for the earnings checks.</dd></div>
+          <div><dt>Updates</dt><dd>Weekdays after the close: breadth about 4:45 pm IST, scans about 5:40–7:10 pm IST (later if the servers are busy).</dd></div>
+          <div><dt>Contact</dt><dd>Links below.</dd></div>
+        </dl>
         <p class="anote">For learning only — not buy or sell advice.</p>
         <div class="contact card-on-light" id="contact"><span class="cbtn" aria-disabled="true" title="Telegram: coming soon">Telegram <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="WhatsApp: coming soon">WhatsApp <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="Email: coming soon">Email <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="X: coming soon">X <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="YouTube: coming soon">YouTube <small>· soon</small></span></div>
       </div>
@@ -457,18 +493,18 @@
   </div>
   <div class="fcol">
     <h2 class="fh">Methodology</h2>
-    <p>End-of-day prices for NSE-listed stocks, computed after the close each weekday. Fresh highs and lows use the intraday high and low. RS rating ranks 12-month performance with the latest quarter counting double. Industries follow Yahoo Finance classification.</p>
+    <p>End-of-day prices for NSE-listed stocks, computed after the close each weekday. Fresh highs and lows use the intraday high and low. RS rating ranks 12-month performance with the latest quarter counting double. Industries follow Yahoo Finance classification. <a href="/methodology/" style="color:var(--goldLt)">Full methodology →</a></p>
   </div>
   <div class="fcol">
     <h2 class="fh">Explore</h2>
-    <a href="/market/" data-go="market">1 · Market</a><a href="/sectors/" data-go="sectors">2 · Sectors</a><a href="/stocks/" data-go="stocks">3 · Stocks</a><a href="/setups/" data-go="setups">4 · Setups</a><a href="#about">About me</a><a href="/app.html">Member app</a>
+    <a href="/market/" data-go="market">1 · Market</a><a href="/sectors/" data-go="sectors">2 · Sectors</a><a href="/stocks/" data-go="stocks">3 · Stocks</a><a href="/setups/" data-go="setups">4 · Setups</a><a href="/methodology/">Methodology &amp; glossary</a><a href="#about">About me</a><a href="/app.html">Member app</a>
     <p class="memnote">Member app: the full charting and scanner app, for members with an access key.</p>
   </div>
 </div>
 <div class="wrap fbase"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice. Stock links marked ↗ open TradingView in a new tab (members: your own charts).</span></div>
 </footer>
 <div id="tip" role="tooltip" hidden></div>
-<script src="/symbols.js" defer></script>
+<script id="glossData" type="application/json">{"breadth score": ["Breadth score (0–100)", "Half from the share of stocks above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed."], "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."], "Monthly thrust": ["Monthly thrust", "Stocks up 25%+ in the last 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad; negative = most big moves are down."], "Up / down 4.5%": ["Up / down 4.5%", "How many stocks rose (fell) 4.5% or more in a single day — a quick read of buying versus selling pressure."], "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."], "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."], "Purple dot": ["Purple dot", "A strong up day on unusually heavy volume (high relative volume) that closes above a recent base. On charts it is drawn as a purple dot; here it is written out."], "Watch": ["Watch · score", "Manas Arora 'strong start' watchlist score, 0–100: a tight, quiet last few days, near the 21-day EMA and the high, on drying volume, from a stock that has made strong starts before. Higher = better candidate for the next session."], "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."], "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."], "Qullamaggie": ["Qullamaggie", "Kristjan Kullamägi's swing setups: a big prior move, then a tight, orderly base above rising short-term averages; the trigger is the break of the base high."], "Manas": ["Manas Arora setups", "Momentum leaders: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal confirmation. The watchlist lists strong-start candidates for the next session; 'entries' are strong starts from the last 3 days."], "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."], "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."], "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."], "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."], "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."], "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."], "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."], "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."], "Trigger": ["Trigger", "The price at which a setup would be confirmed — usually the base or pivot high. It is not a recommendation to buy."], "Risk": ["Risk", "Distance from the trigger down to the scanner's own stop, in %. Smaller = a tighter setup."], "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."], "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."]}</script>
 <script src="/market.js?v=10" defer></script>
 </body>
 </html>

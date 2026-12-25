@@ -1,0 +1,98 @@
+{
+ "breadth score": [
+  "Breadth score (0–100)",
+  "Half from the share of stocks above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed."
+ ],
+ "RS": [
+  "RS rating (1–99)",
+  "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."
+ ],
+ "Monthly thrust": [
+  "Monthly thrust",
+  "Stocks up 25%+ in the last 20 sessions minus stocks down 25%+. Strongly positive = momentum is broad; negative = most big moves are down."
+ ],
+ "Up / down 4.5%": [
+  "Up / down 4.5%",
+  "How many stocks rose (fell) 4.5% or more in a single day — a quick read of buying versus selling pressure."
+ ],
+ "IB": [
+  "IB · inside bar",
+  "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."
+ ],
+ "IB2": [
+  "IB2 · two inside bars",
+  "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."
+ ],
+ "Purple dot": [
+  "Purple dot",
+  "A strong up day on unusually heavy volume (high relative volume) that closes above a recent base. On charts it is drawn as a purple dot; here it is written out."
+ ],
+ "Watch": [
+  "Watch · score",
+  "Manas Arora 'strong start' watchlist score, 0–100: a tight, quiet last few days, near the 21-day EMA and the high, on drying volume, from a stock that has made strong starts before. Higher = better candidate for the next session."
+ ],
+ "Smart Money": [
+  "Smart Money (CHoCH + gap)",
+  "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."
+ ],
+ "VCP": [
+  "VCP · volatility contraction pattern",
+  "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."
+ ],
+ "Qullamaggie": [
+  "Qullamaggie",
+  "Kristjan Kullamägi's swing setups: a big prior move, then a tight, orderly base above rising short-term averages; the trigger is the break of the base high."
+ ],
+ "Manas": [
+  "Manas Arora setups",
+  "Momentum leaders: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal confirmation. The watchlist lists strong-start candidates for the next session; 'entries' are strong starts from the last 3 days."
+ ],
+ "Episodic pivot": [
+  "Episodic pivot (EP)",
+  "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."
+ ],
+ "Kell": [
+  "First base after the turn",
+  "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."
+ ],
+ "CAN SLIM": [
+  "CAN SLIM",
+  "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."
+ ],
+ "Bottom finder": [
+  "Bottom finder",
+  "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."
+ ],
+ "Undercut": [
+  "Undercut & rally",
+  "Price dips below a support level, then reclaims it — trapping late sellers."
+ ],
+ "RVOL": [
+  "Relative volume (RVOL)",
+  "Today's volume ÷ its 50-day average. 2× or more = unusual interest."
+ ],
+ "Flag": [
+  "Flag",
+  "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."
+ ],
+ "Tight": [
+  "Tight near highs",
+  "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."
+ ],
+ "Trigger": [
+  "Trigger",
+  "The price at which a setup would be confirmed — usually the base or pivot high. It is not a recommendation to buy."
+ ],
+ "Risk": [
+  "Risk",
+  "Distance from the trigger down to the scanner's own stop, in %. Smaller = a tighter setup."
+ ],
+ "India": [
+  "India momentum",
+  "High-momentum Indian stocks trading close to their highs in a tight range."
+ ],
+ "Bases": [
+  "Bases (cup / flat)",
+  "Classic consolidation shapes near the pivot: a rounded cup or a flat base."
+ ]
+}

@@ -1,6 +1,7 @@
 name: Build site pages
 
-# Re-renders index.html, the step pages (/market/ /sectors/ /stocks/ /setups/) and sitemap.xml
+# Re-renders index.html, the step pages (/market/ /sectors/ /stocks/ /setups/), /methodology/, sitemap.xml and the
+# nightly share card og.png
 # from site/index.template.html and the latest data, so tonight's read is in the page as plain HTML.
 # Runs after the nightly data jobs and whenever the template or config changes. Only this job writes
 # these files, so it never conflicts with the data commits.
@@ -29,13 +30,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow
       - name: Build pages
-        run: python3 .github/workflows/build_site.py
+        run: python .github/workflows/build_site.py
       - name: Commit pages
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html market sectors stocks setups sitemap.xml
+          git add index.html market sectors stocks setups methodology sitemap.xml og.png names.json
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Build site pages $(date -u +%Y-%m-%d)"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 10; done

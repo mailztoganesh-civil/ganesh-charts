@@ -122,6 +122,16 @@ def compute():
         "v_stocks": f"<b>{n_in(rs90)}</b> stocks have an RS rating of 90+, <b>{n_in(rsu)}</b> improved their RS this week and <b>{n_in(mom)}</b> are up 20%+ in a month. Leaders come from these lists.",
         "v_setups": f"{nscan} scanners run on the {n_in(scanned)} NSE symbols with price data on {fmt_date(SC.get('dataDate', t['d']))}: <b>{n('ep')}</b> episodic pivots, <b>{n('bottom')}</b> bottoms, <b>{n('kell')}</b> first bases after the turn, <b>{n('qulla')}</b> Qullamaggie setups, <b>{n('tight')}</b> tight near highs and more. In a {word.lower()} market, take only the best.",
     }
+    nInd = len({e["i"] for e in st.values() if e.get("i")})
+    v.update({
+        "nUniverse": n_in(SC.get("universe", SC.get("scanned", 0))), "nScanned": n_in(scanned), "noData": n_in(SC.get("noData", 0)),
+        "nTraded": n_in(t["n"]), "nStocks": n_in(len(st)), "nRs": n_in(S.get("rsUniverse", 0)), "nInd": str(nInd),
+        "nInd3": str(sum(1 for a in by.values() if len(a) >= 3)), "nIndLiq": str(len([k for k in I if k != "_market"])),
+        "noInd": n_in(sum(1 for e in st.values() if not e.get("i"))), "nScan": str(nscan),
+        "h1m": n_in(t["h1m"]), "l1m": n_in(t["l1m"]), "h1mList": n_in(sum(1 for e in st.values() if (e.get("hb") or 0) & 1)),
+        "stats": [("Above 50-day average", f"{p50}%", p50 >= 50), ("1-month highs vs lows", hl, t["h1m"] >= t["l1m"]),
+                  ("Industries turning up", str(len(turn)), None), ("Stocks at RS 90+", n_in(rs90), None)],
+    })
     return v, t["d"]
 
 
@@ -151,9 +161,59 @@ def contact_html(m):
     return f'<a class="cbtn" href="{html.escape(href)}"{ext}>{label}</a>'
 
 
+def og_image(v, d):
+    """Nightly share card (og.png): tonight's read on the brand background. Skipped if Pillow is missing."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except Exception:
+        return None
+    F = os.path.join(ROOT, "site", "fonts")
+    def lora(sz):
+        f = ImageFont.truetype(os.path.join(F, "Lora-Variable.ttf"), sz)
+        try: f.set_variation_by_name("Bold")
+        except Exception: pass
+        return f
+    inter = lambda sz, w="SemiBold": ImageFont.truetype(os.path.join(F, f"Inter-{w}.otf"), sz)
+    W, H = 1200, 630
+    im = Image.new("RGB", (W, H), (11, 11, 11)); dr = ImageDraw.Draw(im)
+    for r in range(520, 0, -8):                          # soft gold glow, top right
+        a = int(26 * (1 - r / 520)); dr.ellipse([W - 260 - r, -120 - r, W - 260 + r, -120 + r], fill=(11 + a, 11 + int(a * 0.8), 11 + int(a * 0.35)))
+    gold, goldLt, sub = (217, 178, 98), (243, 220, 152), (190, 184, 170)
+    try:
+        lg = Image.open(os.path.join(ROOT, "logo.png")).convert("RGBA").resize((92, 92)); im.paste(lg, (64, 54), lg)
+    except Exception:
+        pass
+    dr.text((172, 62), "Ganesh Charts", font=lora(44), fill=gold)
+    dr.text((174, 116), "TONIGHT'S NSE READ  ·  DATA TO " + v["date"].upper(), font=inter(20), fill=sub)
+    col = {"Strong": (45, 212, 191), "Weak": (240, 135, 90), "Mixed": (251, 191, 36)}[v["word"]]
+    dr.text((64, 196), "Market:", font=lora(86), fill=(255, 255, 255))
+    x = 64 + dr.textlength("Market: ", font=lora(86))
+    dr.text((x, 196), v["word"], font=lora(86), fill=col)
+    dr.text((66, 306), f"Breadth {v['score']}/100", font=inter(38), fill=goldLt)
+    # meter
+    x0, x1, y = 66, W - 66, 372
+    for i in range(x1 - x0):
+        f = i / (x1 - x0)
+        c = tuple(int(a + (b - a) * (f * 2 if f < .5 else (f - .5) * 2)) for a, b in (zip((240, 135, 90), (251, 191, 36)) if f < .5 else zip((251, 191, 36), (45, 212, 191))))
+        dr.line([(x0 + i, y), (x0 + i, y + 12)], fill=c)
+    mx = x0 + (x1 - x0) * int(v["score"]) / 100
+    dr.rounded_rectangle([mx - 4, y - 8, mx + 4, y + 20], 3, fill=(255, 255, 255))
+    bw = (W - 132 - 36) / 4
+    for i, (lab, val, good) in enumerate(v["stats"]):
+        bx = 66 + i * (bw + 12)
+        dr.rounded_rectangle([bx, 420, bx + bw, 540], 16, fill=(26, 25, 23), outline=(70, 60, 40))
+        dr.text((bx + 20, 438), lab, font=inter(19, "Regular"), fill=sub)
+        dr.text((bx + 20, 474), val, font=inter(40), fill=(255, 255, 255) if good is None else ((45, 212, 191) if good else (240, 135, 90)))
+    dr.text((66, 566), "Free 4-step nightly read for swing traders  ·  ganeshcharts.com  ·  for learning only, not advice", font=inter(20, "Regular"), fill=sub)
+    im.save(os.path.join(ROOT, "og.png"), optimize=False)
+    return f"{SITE}/og.png?d={d}"
+
+
 def main():
     import re
     v, d = compute()
+    og = og_image(v, d) or f"{SITE}/logo-full.png?v=2"
+    gl = json.load(open(os.path.join(ROOT, "site", "glossary.json"), encoding="utf-8"))
     tpl = open(os.path.join(ROOT, "site", "index.template.html"), encoding="utf-8").read()
     tpl = re.sub(r'<a class="cbtn" data-contact="(\w+)">[^<]*</a>', contact_html, tpl)
     share = f"Tonight: {v['word']}, breadth {v['score']} — Ganesh Charts"
@@ -174,15 +234,42 @@ def main():
         page = tpl
         rep = dict(v)
         rep.update({"tab": tab, "title": html.escape(title), "desc": html.escape(desc), "canonical": SITE + path, "ogTitle": html.escape(share),
-                    "jsonld": json.dumps(ld).replace("</", "<\\/"), "ver": VER})
+                    "jsonld": json.dumps(ld).replace("</", "<\\/"), "ver": VER, "ogImage": og,
+                    "glossary": json.dumps(gl, ensure_ascii=False).replace("</", "<\\/")})
         for k in PAGES:
             if k:
                 rep["hid_" + k] = "" if k == tab else " hidden"
         for k, val in rep.items():
-            page = page.replace("{{" + k + "}}", val)
+            if isinstance(val, str):
+                page = page.replace("{{" + k + "}}", val)
         if "{{" in page:
             raise ValueError("unfilled placeholder: " + page[page.index("{{"):page.index("{{") + 30])
         out["index.html" if not slug else f"{slug}/index.html"] = page
+    # company names for the stock lists (Yahoo names from fundamentals.json, else the NSE list)
+    names = {}
+    try:
+        src = open(os.path.join(ROOT, "symbols.js"), encoding="utf-8").read()
+        for sym, nm in re.findall(r'\[\s*"([^"]+)"\s*,\s*"([^"]*)"', src):
+            names[sym] = nm
+        for sym, f in (load("data/fundamentals.json").get("data") or {}).items():
+            if f.get("name"):
+                names[sym] = f["name"]
+    except Exception as e:
+        print("names:", repr(e))
+    clean = lambda n: re.sub(r"\s+(limited|ltd\.?)$", "", n.strip(), flags=re.I)
+    names = {k: clean(n) for k, n in sorted(names.items()) if re.sub(r"[^A-Z0-9]", "", n.upper()) != re.sub(r"[^A-Z0-9]", "", k.upper())}
+    with open(os.path.join(ROOT, "names.json"), "w", encoding="utf-8") as f:
+        json.dump(names, f, ensure_ascii=False, separators=(",", ":"))
+    # methodology & glossary page (same styles as the main page)
+    css = tpl[tpl.index("<style>") + 7:tpl.index("</style>")]
+    mt = open(os.path.join(ROOT, "site", "methodology.template.html"), encoding="utf-8").read()
+    mrep = {k: val for k, val in v.items() if isinstance(val, str)}
+    mrep.update({"css": css, "ogImage": og, "glossaryHtml": "\n".join(f"  <dt id=\"g-{re.sub(r'[^a-z0-9]+', '-', k.lower()).strip('-')}\">{html.escape(t)}</dt><dd>{html.escape(x)}</dd>" for k, (t, x) in gl.items())})
+    for k, val in mrep.items():
+        mt = mt.replace("{{" + k + "}}", val)
+    if "{{" in mt:
+        raise ValueError("unfilled placeholder in methodology: " + mt[mt.index("{{"):mt.index("{{") + 30])
+    out["methodology/index.html"] = mt
     for rel, page in out.items():
         p = os.path.join(ROOT, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)

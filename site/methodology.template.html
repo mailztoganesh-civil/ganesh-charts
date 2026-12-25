@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology &amp; glossary — Ganesh Charts</title>
+<meta name="description" content="How Ganesh Charts computes its nightly NSE read: data source, timing, breadth score, fresh highs and lows, RS rating, industries, the stock universes behind every count, and a plain-English glossary.">
+<meta name="theme-color" content="#0B0B0B">
+<link rel="canonical" href="https://ganeshcharts.com/methodology/">
+<meta property="og:title" content="Methodology & glossary — Ganesh Charts">
+<meta property="og:description" content="How the nightly NSE read is computed, and what every term means.">
+<meta property="og:image" content="{{ogImage}}">
+<link rel="icon" href="/icon-192.png?v=2" type="image/png"><link rel="apple-touch-icon" href="/icon-180.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:wght@600;700&display=swap" rel="stylesheet">
+<style>{{css}}
+  .doc { max-width: 860px; } .doc h2 { font-family: Lora, Georgia, serif; font-size: 24px; margin: 28px 0 8px; } .doc h3 { font-size: 16px; margin: 18px 0 6px; }
+  .doc p, .doc li { font-size: 15.5px; line-height: 1.65; } .doc code { background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+  .doc table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0 12px; } .doc th, .doc td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .doc td.n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+  .doc dl.g dt { font-weight: 700; margin-top: 12px; } .doc dl.g dd { margin: 2px 0 0; color: var(--ink); }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap topin">
+  <a class="brand" href="/" aria-label="Ganesh Charts home"><img class="lmark" src="/logo.png?v=2" width="42" height="42" alt=""><span class="bword"><span>Ganesh<b>Charts</b></span><small>Market Research &amp; Analytics</small></span></a>
+  <nav class="mainnav" aria-label="Sections"><a href="/market/">Market</a><a href="/sectors/">Sectors</a><a href="/stocks/">Stocks</a><a href="/setups/">Setups</a></nav>
+  <div class="topact"><span class="hdrmemb"><a class="memb" href="/app.html">Member app</a><small>Full charts &amp; scanners · access key</small></span></div>
+</div></header>
+<main><div class="wrap doc">
+<p class="pstep" style="margin-top:28px">Methodology</p>
+<h1 class="pq" style="font-size:34px;margin:4px 0 8px">How the nightly read is computed</h1>
+<p>Every number on Ganesh Charts comes from the same files, rebuilt every weekday after the NSE close. Latest data: <b>{{date}}</b>. For learning only — not buy or sell advice.</p>
+
+<h2 id="data">Data and timing</h2>
+<ul>
+  <li><b>Prices:</b> daily open, high, low, close and volume from Yahoo Finance for every symbol in the NSE equity list ({{nUniverse}} symbols, ETFs included).</li>
+  <li><b>When:</b> weekdays after the 3:30 pm IST close — breadth and stock data about 4:45 pm IST, the scanners about 5:40 pm IST, with a backup run at 7:10 pm IST. The servers that run these jobs sometimes start late; the date on the page always says which session the numbers are from.</li>
+  <li><b>Industries:</b> Yahoo Finance industry classification. Companies without a label ({{noInd}} tonight) are left out of the industry panels.</li>
+  <li><b>Earnings:</b> quarterly sales and profit from published results, used by the CAN SLIM and episodic-pivot checks.</li>
+  <li><b>ETFs and index funds</b> are recognised by having no industry, no results filings and a fund-like name. They count in market breadth but are left out of every stock list and the RS rating.</li>
+</ul>
+
+<h2 id="universes">Which stocks each number counts</h2>
+<p>Different panels use different, deliberate sets of stocks. Tonight ({{date}}):</p>
+<table>
+  <thead><tr><th scope="col">Set</th><th scope="col">Count</th><th scope="col">Definition — used by</th></tr></thead>
+  <tbody>
+    <tr><td>NSE symbol list</td><td class="n">{{nUniverse}}</td><td>Every symbol in the NSE equity list, ETFs included — the scanners try all of them.</td></tr>
+    <tr><td>Scanned with data</td><td class="n">{{nScanned}}</td><td>Symbols that had price data on the day ({{noData}} had none) — Step 4 scanners.</td></tr>
+    <tr><td>Traded today</td><td class="n">{{nTraded}}</td><td>Stocks and ETFs with a price and volume on the day — all market breadth (Step 1).</td></tr>
+    <tr><td>Companies tracked</td><td class="n">{{nStocks}}</td><td>Traded at least once in the last 5 sessions, ETFs and index funds removed — every stock list.</td></tr>
+    <tr><td>RS-rated</td><td class="n">{{nRs}}</td><td>Companies with ₹1 Cr+ average daily turnover (20 days), price ₹10+, and about a year of history — RS rating (Step 3).</td></tr>
+    <tr><td>Industries</td><td class="n">{{nInd}}</td><td>Yahoo Finance industries among the tracked companies; <b>{{nInd3}}</b> have 3+ companies (the industry panels and dropdowns) and <b>{{nIndLiq}}</b> have 3+ liquid companies with ₹0.5 Cr+ turnover (the turnaround list).</td></tr>
+    <tr><td>Scanners</td><td class="n">{{nScan}}</td><td>Scanner styles run every evening and shown in Step 4.</td></tr>
+  </tbody>
+</table>
+<p>That is why, for example, tonight's count of <b>{{h1m}}</b> fresh 1-month highs (stocks and ETFs) opens a list of <b>{{h1mList}}</b> companies — the difference is ETFs and index funds.</p>
+
+<h2 id="breadth">Market breadth (Step 1)</h2>
+<h3>Breadth score and the read</h3>
+<p><code>breadth score = round( ½ × % above the 50-day average + ½ × fresh 1-month highs ÷ (highs + lows) × 100 )</code>. <b>Strong</b> = 60 or more, <b>Weak</b> = 40 or less, <b>Mixed</b> in between. Tonight: {{p50}}% above the 50-day, {{h1m}} highs vs {{l1m}} lows → <b>{{score}}/100, {{word}}</b>.</p>
+<h3>Fresh highs and lows</h3>
+<p>A fresh 1-month (6-month, 52-week) high is a day whose <b>intraday high</b> is above the highest high of the previous 21 (126, 252) sessions; lows use the intraday low. A stock needs at least 80% of that window's history to count.</p>
+<h3>Above the averages</h3>
+<p>Close above its 20-, 50- or 200-day simple moving average. Only stocks with enough history for that average are counted, so the 200-day share has a smaller base.</p>
+<h3>Monthly thrust and big days</h3>
+<p>Monthly thrust = stocks up 25%+ over 20 sessions minus stocks down 25%+. Up / down 4.5% = stocks that moved 4.5% or more in one day.</p>
+
+<h2 id="sectors">Industries (Step 2)</h2>
+<p><b>Where fresh highs cluster:</b> industries with 3+ companies, ranked by the share of their companies at a fresh 3-month high, then 1-month high. <b>Turnaround:</b> industries that lagged the market over 6 months or had 40% or fewer companies above the 50-day, whose share above the 50-day rose by the chosen number of points (15 by default) in 20 sessions while beating the market's median 20-day return.</p>
+
+<h2 id="rs">RS rating (Step 3)</h2>
+<p>Each RS-rated company's last year is split into four 63-session quarters: <code>performance = 2 × latest quarter + the other three</code>. Companies are ranked on it and given a percentile from 1 to 99. <b>RS improving this week</b> = the stock's price relative to the Nifty 500 rose this week and by more than the week before, with the RS rating up by the chosen number of points versus 5 sessions ago.</p>
+
+<h2 id="setups">Scanners (Step 4)</h2>
+<p>Each scanner runs with the member app's default settings on every symbol with data. The <b>trigger</b> is where the setup would be confirmed (usually the base or pivot high); <b>risk</b> is the distance from the trigger to that scanner's own stop. A trigger is not a recommendation to buy.</p>
+
+<h2 id="glossary">Glossary</h2>
+<dl class="g">
+{{glossaryHtml}}
+</dl>
+<p class="anote" style="margin:28px 0 40px">For learning only — not buy or sell advice. <a href="/">← Back to tonight's read</a></p>
+</div></main>
+<footer class="site"><div class="wrap fbase" style="padding-top:20px"><span>© 2026 Ganesh Charts</span><span>For education only — not investment advice.</span></div></footer>
+</body>
+</html>

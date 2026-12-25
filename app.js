@@ -2878,7 +2878,7 @@ function daysBetween(a, b) {
 function fmtD(s) {
   if (!s) return "";
   const [y, m, d] = s.split("-");
-  return `${+d} ${MON[+m - 1]} ${y.slice(2)}`;
+  return `${+d} ${MON[+m - 1]} ${y}`;
 }
 
 /* ── Position management, modelled on Manas Arora's follow-up posts ──
@@ -4482,7 +4482,12 @@ function vcpUniverseLabels() {
   sel.options[1].textContent = `Current watchlist: ${activeList().name} (${activeList().items.length})`;
   sel.options[2].textContent = `All NSE stocks (${NSE_SYMBOLS.length}, slow)`;
   sel.value = cur;
-  if (!vcpBusy) $("vScan").textContent = `Scan ${vcpUniverse().symbols.length} stocks`;
+  if (!vcpBusy) {
+    const n = vcpUniverse().symbols.length;
+    $("vScan").textContent = n ? `Scan ${n.toLocaleString("en-IN")} stocks` : "Choose stocks to scan first";
+    $("vScan").disabled = !n;
+    $("vScan").title = n ? "" : "Pick stocks in Charts (step 1), use a watchlist, or choose All NSE stocks above";
+  }
 }
 
 /* Scans survive the app being minimised: phones pause web pages in the background, so the scan
@@ -4547,7 +4552,7 @@ async function runVcp(resume) {
     await loadFundamentals(true);                    // updated daily by the GitHub Action
     if (!FUND && cfg.needFund) {
       vcpBusy = false;
-      $("vProgText").textContent = "Earnings data (data/fundamentals.json) isn\u2019t available yet. Run the \u201CUpdate fundamentals\u201D action on GitHub once, or untick \u201COnly stocks with earnings data\u201D.";
+      $("vProgText").textContent = "Earnings data isn\u2019t available yet \u2014 it arrives with the next evening update. Untick \u201COnly stocks with earnings data\u201D to scan without it.";
       vcpUniverseLabels(); return;
     }
     mkt = marketDirection(nifty);
@@ -5046,13 +5051,13 @@ function eveUI() {
   const k = eveKey(), e = EVE && EVE.modes && EVE.modes[k];
   if (!e) {
     box.hidden = false;
-    $("eveText").textContent = EVE ? "This scanner isn\u2019t part of the evening scan (it needs your own drawing / examples) \u2014 use Scan below." : "Evening scan results appear here once the \u201CEvening scans\u201D action has run on GitHub (every weekday about 5:30 pm IST).";
+    $("eveText").textContent = EVE ? "This scanner isn\u2019t part of the evening scan (it needs your own drawing / examples) \u2014 use Scan below." : "Tonight\u2019s scan runs after the NSE close (about 5:40 pm IST, Monday to Friday). Results appear here then \u2014 or scan your own list below.";
     $("eveShow").hidden = true;
     return;
   }
   box.hidden = false;
   const upd = new Date(EVE.updated);
-  $("eveText").textContent = `Scanned on GitHub: all ${EVE.scanned.toLocaleString("en-IN")} NSE stocks \u00B7 prices of ${fmtD(EVE.dataDate)} \u00B7 ${upd.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+  $("eveText").textContent = `Evening scan: ${(EVE.scanned - (EVE.noData || 0)).toLocaleString("en-IN")} NSE stocks with data \u00B7 prices of ${fmtD(EVE.dataDate)} \u00B7 ${upd.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`;
   $("eveShow").hidden = false;
   $("eveShow").textContent = `Show tonight\u2019s results \u2014 ${e.results.length} found`;
 }
@@ -5060,12 +5065,12 @@ function showEvening() {
   const k = eveKey(), e = EVE && EVE.modes && EVE.modes[k];
   if (!e) return;
   const mode = $("vMode").value;
-  vcp = { results: e.results, scanned: EVE.scanned, universe: `All NSE stocks (GitHub evening scan, ${fmtD(EVE.dataDate)})`, at: new Date(EVE.updated).getTime(), noData: EVE.noData, mode, evening: true, eveKey: k };
+  vcp = { results: e.results, scanned: EVE.scanned, universe: `All NSE stocks (evening scan, ${fmtD(EVE.dataDate)})`, at: new Date(EVE.updated).getTime(), noData: EVE.noData, mode, evening: true, eveKey: k };
   for (const r of vcp.results) livePrice[r.symbol] = livePrice[r.symbol] || { close: r.close, date: r.date };
   try { localStorage.setItem(VCP_KEY, JSON.stringify(vcp)); } catch {}
   $("vProg").hidden = false;
   $("vBar").style.width = "100%";
-  $("vProgText").textContent = `Tonight\u2019s results: ${EVE.scanned} scanned on GitHub, ${e.results.length} found (default settings).`;
+  $("vProgText").textContent = `Tonight\u2019s results: ${(EVE.scanned - (EVE.noData || 0)).toLocaleString("en-IN")} scanned after the close, ${e.results.length} found (default settings).`;
   const RULES = { ep: typeof EP_RULES !== "undefined" ? EP_RULES : {}, bottom: typeof BOTTOM_RULES !== "undefined" ? BOTTOM_RULES : {}, kell: typeof KELL_RULES !== "undefined" ? KELL_RULES : {}, qulla: typeof QULLA_RULES !== "undefined" ? QULLA_RULES : {}, smc: typeof SMC_RULES !== "undefined" ? SMC_RULES : {}, flag: typeof FLAG_RULES !== "undefined" ? FLAG_RULES : {}, undercut: typeof UC_RULES !== "undefined" ? UC_RULES : {}, tight: typeof TIGHT_RULES !== "undefined" ? TIGHT_RULES : {}, vcp: typeof VCP_RULES !== "undefined" ? VCP_RULES : {} }[mode];
   const items = e.tally ? Object.entries(e.tally).filter(([x]) => x !== "ok").sort((a, b) => b[1] - a[1]) : [];
   $("vWhy").hidden = !items.length;
@@ -5418,7 +5423,7 @@ const brPct = (a, b) => (a + b) ? Math.round(a / (a + b) * 100) : 0;
 function renderBreadth() {
   const R = BREADTH && Array.isArray(BREADTH.rows) ? BREADTH.rows : [];
   if (!R.length) {
-    $("brNote").textContent = "No breadth data yet. It is created automatically by the “Update market breadth” action on GitHub (every weekday 4:30 pm IST, and once right after upload).";
+    $("brNote").textContent = "No breadth data yet — it arrives with the evening update after the NSE close (about 4:45 pm IST on weekdays).";
     $("brTiles").innerHTML = ""; $("brTable").innerHTML = ""; $("brMore").hidden = true; $("brChartCap").textContent = "";
     return;
   }
@@ -5580,7 +5585,7 @@ function renderLedger() {
   const has = R.length > 0;
   for (const id of ["hlCard", "indCard", "rsCard"]) $(id).classList.toggle("ledgerEmpty", !has && id === "hlCard");
   if (!has) {
-    $("hlNote").textContent = "Highs / lows data arrives with the next “Update market breadth” run on GitHub (every weekday evening).";
+    $("hlNote").textContent = "Highs / lows data arrives with the next evening update (weekdays after the close).";
     $("hlBars").innerHTML = ""; $("heat").innerHTML = ""; $("thrTiles").innerHTML = "";
   } else {
     renderHlBars(R); drawHlChart(R); renderHeat(R); if (!$("hlTabWrap").hidden) renderHlTable(R);
@@ -5700,7 +5705,7 @@ function barRow(box, label, sub, a, b, onclick) {
 }
 function renderIndustries() {
   const box = $("indList"); box.innerHTML = "";
-  if (!STOCKS) { $("indNote").textContent = "Industry data arrives with the next “Update market breadth” run on GitHub."; $("indMore").hidden = true; return; }
+  if (!STOCKS) { $("indNote").textContent = "Industry data arrives with the next evening update."; $("indMore").hidden = true; return; }
   fillIndSelects(); fillIndPick();
   const st = industryStats().map(([i, a]) => {
     const h3 = a.filter(([, e]) => (e.hb || 0) & (BITS["3m"] | BITS["6m"] | BITS["52"])).length;     // a 6M / 52W high is also a 3M high
@@ -5733,7 +5738,7 @@ function fillIndPick() {
 function renderTurns() {
   const box = $("turnList"); if (!box) return; box.innerHTML = "";
   const I = STOCKS && STOCKS.ind;
-  if (!I || !I._market) { $("turnNote").textContent = "Arrives with the next \u201CUpdate market breadth\u201D run on GitHub."; return; }
+  if (!I || !I._market) { $("turnNote").textContent = "Arrives with the next evening update."; return; }
   const m = I._market, minGain = parseInt($("turnGain").value) || 15;
   const st = Object.entries(I).filter(([k]) => k !== "_market").map(([i, x]) => ({ i, ...x, gain: x.a50 - x.a50p, rel: x.r20 - m.r20 }))
     // weak for months (lagging the market over 6 months, or mostly below the 50-day 20 sessions ago) …
@@ -5762,7 +5767,7 @@ function rsImproving(minUp, minRs) {
 }
 function renderRsUp() {
   const box = $("rsuList"); if (!box) return; box.innerHTML = "";
-  if (!STOCKS || !Object.values(STOCKS.s || {}).some(e => e.x5 != null)) { $("rsuNote").textContent = "Arrives with the next \u201CUpdate market breadth\u201D run on GitHub."; return; }
+  if (!STOCKS || !Object.values(STOCKS.s || {}).some(e => e.x5 != null)) { $("rsuNote").textContent = "Arrives with the next evening update."; return; }
   const up = parseInt($("rsuUp").value) || 0, min = parseInt($("rsuMin").value) || 1;
   const arr = rsImproving(up, min), by = new Map();
   for (const [s, e] of arr) { const k = e.i || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push([s, e]); }
@@ -5883,3 +5888,11 @@ $("themeBtn").onclick = () => {
 try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {}
 { let t0 = "scan"; try { t0 = localStorage.getItem(TAB_KEY) || "scan"; } catch {} showTab(t0, true); }
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => showTab(document.body.dataset.tab, true)); } catch {}
+
+/* Welcome card for visitors without an access key; the key link only for members */
+(() => {
+  const has = !!getApiKey();
+  const w = document.getElementById("welcome"), f = document.getElementById("keyFoot");
+  if (f) f.hidden = !has;
+  if (w) { w.hidden = has; const b = document.getElementById("welcomeKey"); if (b) b.onclick = () => { changeApiKey(); setTimeout(() => { if (getApiKey()) { w.hidden = true; if (f) f.hidden = false; } }, 300); }; }
+})();
