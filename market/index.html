@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Step 1 · Market breadth tonight — Ganesh Charts</title>
-<meta name="description" content="Data to 24 Dec 2026: market weak, breadth 24/100, 29% of NSE stocks above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
+<meta name="description" content="Data to 24 Dec 2026: market weak, breadth 25/100, 29% of NSE-listed companies above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
 <meta name="theme-color" content="#0B0B0B">
 <link rel="canonical" href="https://ganeshcharts.com/market/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ganesh Charts">
 <meta property="og:url" content="https://ganeshcharts.com/market/">
-<meta property="og:title" content="Tonight: Weak, breadth 24 — Ganesh Charts">
-<meta property="og:description" content="Data to 24 Dec 2026: market weak, breadth 24/100, 29% of NSE stocks above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
+<meta property="og:title" content="Tonight: Weak, breadth 25 — Ganesh Charts">
+<meta property="og:description" content="Data to 24 Dec 2026: market weak, breadth 25/100, 29% of NSE-listed companies above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
 <meta property="og:image" content="https://ganeshcharts.com/og.png?d=2026-12-24">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Tonight: Weak, breadth 24 — Ganesh Charts">
-<meta name="twitter:description" content="Data to 24 Dec 2026: market weak, breadth 24/100, 29% of NSE stocks above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
+<meta name="twitter:title" content="Tonight: Weak, breadth 25 — Ganesh Charts">
+<meta name="twitter:description" content="Data to 24 Dec 2026: market weak, breadth 25/100, 29% of NSE-listed companies above the 50-day, 114 / 466 fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.">
 <meta name="twitter:image" content="https://ganeshcharts.com/og.png?d=2026-12-24">
 <link rel="icon" href="/icon-192.png?v=2" type="image/png"><link rel="apple-touch-icon" href="/icon-180.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -291,6 +291,16 @@
   table.st2 .st-w { color: var(--sec); } table.st2 .st-t { color: var(--teal); font-weight: 700; }
   table.st2 .ev { color: var(--clay); font-size: 11px; display: block; white-space: normal; }
   table.st2:not(.all) .x2 { display: none; }
+  table.st2 .st-f { color: var(--clay); font-weight: 700; } table.st2 td.rk { font-weight: 700; color: var(--accent); }
+  table.st2 .stk { min-width: 0; max-width: 100%; }
+  table.st2 td:not(:nth-child(2)) .co { white-space: normal; max-width: 26ch; }
+  table.st2 .stk .co { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.stc { border-collapse: collapse; font-size: 11.5px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  table.stc th { color: var(--sec); font-weight: 600; padding: 3px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  table.stc td { padding: 3px 6px; text-align: right; } table.stc td.z { color: var(--sec); opacity: .55; } table.stc td.tot { font-weight: 700; }
+  .slnote { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
+  /* drill-downs land below the sticky step bar */
+  .panel, .grp, .scan, section.card, table.st2 tr, .irow, [id^="read-"] { scroll-margin-top: calc(var(--navh, 64px) + 14px); }
   /* phones: each setup becomes a compact card instead of a wide table */
   @media (max-width: 640px) {
     .twrap.sl { overflow: visible; }
@@ -303,7 +313,9 @@
     table.st2 td:nth-child(2) { display: block; position: static; max-width: none; min-width: 0; padding-bottom: 4px; }
     table.st2 td:nth-child(2)::before, table.st2 td:nth-child(3)::before { display: none; }
     table.st2 td:nth-child(3) { display: block; padding-bottom: 2px; }
-    table.st2 td .co { display: inline; margin-left: 4px; }
+    table.st2:not(.all) .x1 { display: none; }
+    table.st2 .stk .co { display: block; margin-left: 0; max-width: calc(100vw - 72px); }
+    table.st2 td.rk::before { content: "Rank"; }
   }
   .grp { margin-top: 12px; } .grp > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
   .grp p { font-size: 13px; color: var(--sec); margin: 4px 0 8px; }
@@ -317,7 +329,7 @@
     <span class="bword"><span>Ganesh<b>Charts</b></span><small>Market Research &amp; Analytics</small></span>
   </a>
   <nav class="mainnav" aria-label="Sections">
-    <a href="/market/" data-go="market">Market</a><a href="/sectors/" data-go="sectors">Sectors</a><a href="/stocks/" data-go="stocks">Stocks</a><a href="/setups/" data-go="setups">Setups</a><a href="#contact">Contact</a>
+    <a href="/market/" data-go="market">Market</a><a href="/sectors/" data-go="sectors">Sectors</a><a href="/stocks/" data-go="stocks">Stocks</a><a href="/setups/" data-go="setups">Setups</a>
   </nav>
   <div class="topact">
     <button type="button" id="themeBtn" class="ghost" aria-label="Switch light / dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
@@ -330,23 +342,22 @@
   <h1>Read the whole Indian market in one page.</h1>
   <aside class="read" aria-labelledby="readTitle">
     <div class="rhead"><b id="readTitle">Tonight's read</b><span>Data to <span id="rdDate">24 Dec 2026</span></span></div>
-    <div class="rword">Market: <span id="condWord" class="w">Weak</span> <small>· <span class="term" data-term="breadth score" tabindex="0">Breadth</span> <span id="rdScore">24</span>/100</small></div>
+    <div class="rword">Market: <span id="condWord" class="w">Weak</span> <small>· <span class="term" data-term="breadth score" tabindex="0">Breadth</span> <span id="rdScore">25</span>/100</small></div>
     <p class="rgloss" id="condText">Lows outnumber highs and most stocks sit below the 50-day. Protect capital — smaller size, fewer trades.</p>
-    <div class="meter" aria-hidden="true"><i id="condBar" style="left:24%"></i><span class="tick t40"></span><span class="tick t60"></span></div>
-    <div class="meterlab"><span>Weak</span><span id="condPct">24/100</span><span>Strong</span></div>
+    <div class="meter" aria-hidden="true"><i id="condBar" style="left:25%"></i><span class="tick t40"></span><span class="tick t60"></span></div>
+    <div class="meterlab"><span>Weak</span><span id="condPct">25/100</span><span>Strong</span></div>
     <div class="rstats">
       <a href="/market/" data-go="market"><small>Above 50-day average</small><b id="rsP50" class="down">29%</b></a>
       <a href="/market/" data-go="market" data-sec="hl"><small>Fresh 1-month highs vs lows</small><b id="rsHL" class="down">114 / 466</b></a>
       <a href="/sectors/" data-go="sectors" data-sec="turn"><small>Industries turning up</small><b id="rsTurn">13</b></a>
       <a href="/stocks/" data-go="stocks" data-sec="rs"><small>Stocks at <span class="term" data-term="RS" tabindex="0">RS</span> 90+</small><b id="rsRs90">133</b></a>
     </div>
-    <p class="rcmp" id="rdCmp">Breadth 24, was 24 on 23 Dec 2026.</p>
+    <p class="rcmp" id="rdCmp">Breadth 25, was 24 on 23 Dec 2026.</p>
   </aside>
   <p class="lede">A 4-step nightly read for swing traders: market breadth, industry leadership, relative-strength leaders and tonight's breakout setups — computed across NSE stocks after every close.</p>
   <div class="ctas"><a class="btn primary" href="/market/" data-go="market" data-scroll="1">Start tonight's 4-step read →</a><a class="btn" href="/setups/" data-go="setups" data-scroll="1">Tonight's setups</a></div>
   <p class="heronote"><span aria-hidden="true">▶</span> New here? <button type="button" class="linkbtn" id="vidOpen">Watch the 2:21 walkthrough</button> · For learning only — not buy or sell advice.</p>
-  <div class="hook" id="hookHero"><b>Get tonight's 4-step read after every close:</b>
-    <span class="cbtn" aria-disabled="true" title="Telegram: coming soon">Telegram <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="WhatsApp: coming soon">WhatsApp <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="Email: coming soon">Email <small>· soon</small></span></div>
+
 </div></section>
 
 <dialog class="vid" id="vidDlg" aria-label="Ganesh Charts walkthrough video">
@@ -362,13 +373,13 @@
 </div></nav>
 <main><div class="wrap grid">
 <div class="pane grid" id="market" role="tabpanel">
-  <div class="panehead"><span class="pstep">Step 1 of 4</span><h2 class="pq">How is the market today?</h2><p class="pverdict" id="v_market"><b>Weak</b> — breadth score 24/100. 114 stocks at a fresh 1-month high against 466 at a 1-month low, and 29% are above the 50-day. Protect capital: smaller size, fewer trades, only the very best setups.</p></div>
+  <div class="panehead"><span class="pstep">Step 1 of 4</span><h2 class="pq">How is the market today?</h2><p class="pverdict" id="v_market"><b>Weak</b> — breadth score 25/100. 114 stocks at a fresh 1-month high against 466 at a 1-month low, and 29% are above the 50-day. Protect capital: smaller size, fewer trades, only the very best setups.</p></div>
 
   <section class="card" id="pulse">
     <h3>Market pulse</h3>
     <p class="small" id="pulseNote"><span class="sk l" style="width:40%"></span></p>
     <div class="tiles" id="tiles"><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span></div>
-    <p class="uni" id="uniPulse">Every NSE stock and ETF that traded on the day.</p>
+    <p class="uni" id="uniPulse">the 2,704 NSE-listed companies that traded on 24 Dec 2026 — ETFs, index funds, REITs and InvITs left out. “% above the 50-day” counts the 2,701 with 50 sessions of history. <a href="/methodology/#universes">All counts →</a></p>
   </section>
 
   <div class="grid two">
@@ -382,7 +393,7 @@
       <span class="seg" id="hlRange" role="group" aria-label="Chart range"><button type="button" data-r="63" class="on">3M</button><button type="button" data-r="126">6M</button><button type="button" data-r="250">1Y</button></span>
       <canvas class="ch" id="hlChart" role="img" aria-label="Fresh highs and lows over time"></canvas>
       <p class="small" id="hlCap"></p>
-      <p class="uni" id="uniHl">Stocks and ETFs that traded; the tap-through lists show companies only.</p>
+      <p class="uni" id="uniHl">the same 2,704 companies; intraday high / low past the previous 21 / 126 / 252 sessions, full window of history required. Tapping a number lists the same companies. <a href="/methodology/#universes">All counts →</a></p>
     </section>
 
     <section class="card" id="heat60">
@@ -424,7 +435,7 @@
       <div id="indPanel"></div>
       <div id="indList"><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></div>
       <button type="button" class="more" id="indMore">Show more industries</button>
-      <p class="uni" id="uniInd">Industries with 3+ listed companies (Yahoo Finance classification).</p>
+      <p class="uni" id="uniInd">2,764 companies traded in the last 5 sessions, in 126 Yahoo Finance industries: 104 with 3+ companies are in the picker (counts = all tracked companies), 70 with 8+ are ranked. 222 companies have no industry. <a href="/methodology/#universes">All counts →</a></p>
     </section>
 
     <section class="card" id="turn">
@@ -433,7 +444,7 @@
       <p class="small" id="turnNote"><span class="sk l"></span></p>
       <div id="turnPanel"></div>
       <div id="turnList"><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></div>
-      <p class="uni" id="uniTurn">Industries with 3+ liquid companies (₹0.5 Cr+ average daily turnover).</p>
+      <p class="uni" id="uniTurn">89 industries with 3+ liquid companies (₹0.5 Cr+ turnover) — counts here are liquid companies only, so they are smaller than the picker's; fewer than 8 = low sample. <a href="/methodology/#universes">All counts →</a></p>
     </section>
   </div>
   <a class="nextstep" href="/stocks/" data-go="stocks" data-scroll="1">Next: the strongest stocks <span aria-hidden="true">→</span></a>
@@ -452,7 +463,7 @@
       <p class="small" id="rsNote"><span class="sk l"></span></p>
       <div class="chips" id="rsChips"><span class="sk r" style="width:100%"></span></div>
       <button type="button" class="more" id="rsMore">Show more</button>
-      <p class="uni" id="uniRs">Liquid companies only: ₹1 Cr+ average daily turnover, price ₹10+, about a year of history; ETFs and index funds left out.</p>
+      <p class="uni" id="uniRs">1,363 companies rated: ₹1 Cr+ average daily turnover, price ₹10+, about a year of history. <a href="/methodology/#universes">All counts →</a></p>
     </section>
 
     <section class="card" id="mom">
@@ -466,7 +477,7 @@
       <div class="chips" id="momChips"><span class="sk r" style="width:100%"></span></div>
       <h4 class="sub">Industries by share passing</h4>
       <div id="momIndList"></div>
-      <p class="uni" id="uniMom">Companies with ₹1 Cr+ average daily turnover.</p>
+      <p class="uni" id="uniMom">1,527 companies with ₹1 Cr+ average daily turnover (of 2,764 tracked). <a href="/methodology/#universes">All counts →</a></p>
     </section>
   </div>
 
@@ -486,7 +497,7 @@
     <p class="small" id="rsuNote"><span class="sk l"></span></p>
     <div class="rsugrid" id="rsuList"></div>
     <button type="button" class="more" id="rsuMore" hidden>Show more</button>
-    <p class="uni" id="uniRsu">RS-rated companies with ₹1 Cr+ average daily turnover.</p>
+    <p class="uni" id="uniRsu">the 1,363 RS-rated companies, measured against the Nifty 500. <a href="/methodology/#universes">All counts →</a></p>
   </section>
   <a class="nextstep" href="/setups/" data-go="setups" data-scroll="1">Next: tonight's setups <span aria-hidden="true">→</span></a>
 </div>
@@ -502,14 +513,14 @@
     <div class="slctl"><label><input type="checkbox" id="slAll"> Show every column</label></div>
     <div class="twrap sl"><table class="st2" id="slTable"><tbody><tr><td><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></td></tr></tbody></table></div>
     <div id="slGroups"></div>
-    <p class="uni" id="uniGate">Companies only, after the tradability gate.</p>
+    <p class="uni" id="uniGate">companies only, after the tradability gate. <a href="/methodology/#universes">All counts →</a></p>
   </section>
 
   <section class="card" id="scans">
     <h3>All scanners</h3>
     <p class="small" id="scanNote"><span class="sk l"></span></p>
     <div class="scans" id="scanGrid"><span class="sk c"></span><span class="sk c"></span><span class="sk c"></span></div>
-    <p class="uni" id="uniScan">Every symbol in the NSE list that had price data on the day.</p>
+    <p class="uni" id="uniScan">3,157 of the 3,468 NSE symbols had prices in the scan run on 24 Dec 2026 (311 none); each scanner then applies its own rules, and Step 4 applies the tradability gate. <a href="/methodology/#universes">All counts →</a></p>
   </section>
   <a class="nextstep" href="/market/" data-go="market" data-scroll="1"><span aria-hidden="true">↺</span> Start again at step 1</a>
 </div>
@@ -526,10 +537,10 @@
         <dl class="facts2">
           <div><dt>Data</dt><dd>End-of-day prices from Yahoo Finance for the NSE equity list; industries from Yahoo Finance; quarterly results for the earnings checks.</dd></div>
           <div><dt>Updates</dt><dd>Weekdays after the close: breadth about 4:45 pm IST, scans about 5:40–7:10 pm IST (later if the servers are busy).</dd></div>
-          <div><dt>Contact</dt><dd>Links below.</dd></div>
+
         </dl>
         <p class="anote">For learning only — not buy or sell advice.</p>
-        <div class="contact card-on-light" id="contact"><span class="cbtn" aria-disabled="true" title="Telegram: coming soon">Telegram <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="WhatsApp: coming soon">WhatsApp <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="Email: coming soon">Email <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="X: coming soon">X <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="YouTube: coming soon">YouTube <small>· soon</small></span></div>
+
       </div>
     </div>
   </section>
@@ -538,7 +549,7 @@
   <div class="fcol">
     <a class="brand" href="/"><img class="lmark" src="/logo.png?v=2" width="30" height="30" alt=""><span>Ganesh<b>Charts</b></span></a>
     <p>A free, end-of-day read of the National Stock Exchange of India — built for swing traders who want the whole market in one view.</p>
-    <div class="hook" style="margin-top:12px"><b>Tonight's read after every close:</b><span class="cbtn" aria-disabled="true" title="Telegram: coming soon">Telegram <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="WhatsApp: coming soon">WhatsApp <small>· soon</small></span><span class="cbtn" aria-disabled="true" title="Email: coming soon">Email <small>· soon</small></span></div>
+    <p class="small" style="margin-top:12px">Daily read by Telegram / email — coming soon.</p>
   </div>
   <div class="fcol">
     <h2 class="fh">Methodology</h2>
@@ -554,6 +565,6 @@
 </footer>
 <div id="tip" role="tooltip" hidden></div>
 <script id="glossData" type="application/json">{"breadth score": ["Breadth score (0–100)", "Companies only. Half from the share above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed. The 40 / 60 cut-offs are not yet validated (see the methodology page)."], "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."], "Monthly thrust": ["Monthly thrust", "Companies up 25%+ in the last 20 sessions minus companies down 25%+, as a % of companies that traded (raw counts alongside). Strongly positive = momentum is broad."], "Up / down 4.5%": ["Up / down 4.5%", "Share (and number) of companies that rose / fell 4.5% or more in a single day — a quick read of buying versus selling pressure."], "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."], "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."], "Purple dot": ["Purple dot", "A green candle up 5%+ on volume at least 2× its 50-day average, closing in the top half of its range and above the high of the previous 20 sessions (a base no deeper than 25%), with close > 21 EMA > 50 EMA. On member-app charts the dot marks any big up day on heavy volume; the scanner adds the base and trend conditions."], "Watch": ["Watch · score", "Strong-start watchlist score, 0–100 (house rules from marked Manas Arora entries): 3-day range vs ADR, volume dry-up, distance to the 21 EMA, inside / small candle, distance from the high, past strong starts."], "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."], "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."], "Qullamaggie": ["Qullamaggie-style base", "Our reading of Kristjan Kullamägi's setup: a 30%+ prior move, ADR 4%+, above a rising 20-day and the 50-day, then a 10–40 session base no deeper than 25% with higher lows near its high. Trigger = base high; stop = entry-day low."], "Manas": ["Manas-style momentum (house rules)", "Our reading of Manas Arora's momentum setups: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal after a 20% fall. The strong-start watchlist and entries come from 33 of his marked entries."], "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."], "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."], "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."], "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."], "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."], "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."], "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."], "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."], "Trigger": ["Trigger", "The price at which a setup would be confirmed — the pivot plus a 0.1% buffer. A setup counts as triggered only when a session CLOSES at or above it. It is not a recommendation to buy."], "Risk": ["Risk", "Distance from the trigger down to the scanner's own structural stop (flag low, base low, EP-day low …), in %. Setups above 8% or above 1× the stock's ADR are 'study only'."], "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."], "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."], "ADR": ["ADR · average daily range", "The average of (high ÷ low − 1) over the last 20 sessions, in %. A stop wider than 1× ADR is usually too wide for a swing entry."]}</script>
-<script src="/market.js?v=11" defer></script>
+<script src="/market.js?v=12" defer></script>
 </body>
 </html>

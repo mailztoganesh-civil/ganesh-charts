@@ -134,12 +134,22 @@ def main():
             ev.setdefault(sym, []).append({"date": d, "what": ("Ex-date: " + p)[:80]}); n_ca += 1
     src["corporate_actions"] = f"ok ({n_ca})" if j is not None else "unavailable"
     out["events"] = ev
+    # trading holidays (for "valid until" dates)
+    j = get("https://www.nseindia.com/api/holiday-master?type=trading", "json")
+    hol = []
+    for x in ((j or {}).get("CM") or []) if isinstance(j, dict) else []:
+        try:
+            hol.append(datetime.strptime(x.get("tradingDate", ""), "%d-%b-%Y").date().isoformat())
+        except Exception:
+            pass
+    out["holidays"] = sorted(set(hol))
+    src["holidays"] = f"ok ({len(hol)})" if hol else "unavailable"
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     # keep the last good lists if NSE refused everything tonight
     if not out["companies"] and os.path.exists(OUT):
         try:
             old = json.load(open(OUT, encoding="utf-8"))
-            for k in ("companies", "etfs", "series", "band"):
+            for k in ("companies", "etfs", "series", "band", "holidays"):
                 if not out[k] and old.get(k):
                     out[k] = old[k]; src[k + "_carried"] = "carried over from " + old.get("updated", "?")
         except Exception:

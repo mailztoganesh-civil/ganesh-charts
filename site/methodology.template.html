@@ -44,25 +44,14 @@
 </ul>
 
 <h2 id="universes">Which stocks each number counts</h2>
-<p>Different panels use different, deliberate sets of stocks. Tonight ({{date}}):</p>
-<table>
-  <thead><tr><th scope="col">Set</th><th scope="col">Count</th><th scope="col">Definition — used by</th></tr></thead>
-  <tbody>
-    <tr><td>NSE symbol list</td><td class="n">{{nUniverse}}</td><td>Every symbol in the NSE equity list, ETFs included — the scanners try all of them.</td></tr>
-    <tr><td>Scanned with data</td><td class="n">{{nScanned}}</td><td>Symbols that had price data on the day ({{noData}} had none) — Step 4 scanners.</td></tr>
-    <tr><td>Traded today</td><td class="n">{{nTraded}}</td><td>{{tradedDef}}</td></tr>
-    <tr><td>Companies tracked</td><td class="n">{{nStocks}}</td><td>Traded at least once in the last 5 sessions, ETFs and index funds removed — every stock list.</td></tr>
-    <tr><td>RS-rated</td><td class="n">{{nRs}}</td><td>Companies with ₹1 Cr+ average daily turnover (20 days), price ₹10+, and about a year of history — RS rating (Step 3).</td></tr>
-    <tr><td>Industries</td><td class="n">{{nInd}}</td><td>Yahoo Finance industries among the tracked companies; <b>{{nInd3}}</b> have 3+ companies (the industry panels and dropdowns) and <b>{{nIndLiq}}</b> have 3+ liquid companies with ₹0.5 Cr+ turnover (the turnaround list).</td></tr>
-    <tr><td>Scanners</td><td class="n">{{nScan}}</td><td>Scanner styles run every evening and shown in Step 4.</td></tr>
-  </tbody>
-</table>
+<p>Different panels use different, deliberate sets of stocks. Every count on the site traces to one line of this table, built from the same nightly files the pages read:</p>
+{{universeTable}}
 <p>{{hlNote}}</p>
 
 <h2 id="breadth">Market breadth (Step 1)</h2>
 <p><b>Companies only.</b> Since {{restated}}, every breadth number counts NSE-listed companies only — ETFs, index funds, REITs and InvITs are left out, so an index and the ETFs that hold it are not counted twice. Because the whole 250-session series is recalculated every night from raw prices, the history and the archive were restated on this basis; there is no break in the series. {{breadthBasis}}</p>
 <h3>Breadth score and the read</h3>
-<p><code>breadth score = round( ½ × % of companies above their 50-day average + ½ × fresh 1-month highs ÷ (highs + lows) × 100 )</code>. <b>Strong</b> = 60 or more, <b>Weak</b> = 40 or less, <b>Mixed</b> in between. Tonight: {{p50}}% above the 50-day, {{h1m}} highs vs {{l1m}} lows → <b>{{score}}/100, {{word}}</b>. <b>The 40 / 60 cut-offs are not validated yet</b> — see <a href="#validation">the test below</a>. A second, <b>liquid breadth</b> score uses the same formula on companies with ₹1 Cr+ 20-day turnover.</p>
+<p><code>breadth score = round( ½ × % of companies above their 50-day average + ½ × fresh 1-month highs ÷ (highs + lows) × 100 )</code>. <b>Strong</b> = 60 or more, <b>Weak</b> = 40 or less, <b>Mixed</b> in between. Tonight: {{a50}} of {{n50}} companies above the 50-day = {{p50x}}%, {{h1m}} highs vs {{l1m}} lows = {{hlx}}% → ½ × {{p50x}} + ½ × {{hlx}} = {{rawScore}} → <b>{{score}}/100, {{word}}</b> (rounded half up; every page uses this same number from <code>data/breadth.json</code>). <b>The 40 / 60 cut-offs are not validated yet</b> — see <a href="#validation">the test below</a>. A second, <b>liquid breadth</b> score uses the same formula on companies with ₹1 Cr+ 20-day turnover.</p>
 <h3>Index trend beside breadth</h3>
 <p>The Nifty 500 close versus its 50- and 200-day averages is shown next to the breadth verdict; when they disagree (e.g. breadth Weak but the index above its 50-day) the page says "mixed signals". Distribution days (index down 0.2%+ on higher volume) need index volume: {{distDays}}.</p>
 <h3>Fresh highs and lows</h3>

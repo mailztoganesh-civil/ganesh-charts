@@ -12,7 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ganesh Charts">
+<script>/* access gate: nothing below the welcome card until a key is on this device */try{if(!localStorage.getItem("gc:apiKey"))document.documentElement.classList.add("locked")}catch(e){document.documentElement.classList.add("locked")}</script>
 <style>
+  html.locked main > :not(#welcome):not(.appfoot), html.locked nav.tabbar, html.locked #toast { display: none !important; }
+  html.locked #welcome { display: block !important; }
+  .wmsg { color: var(--red, #c0392b); font-size: 13px; margin-top: 8px; }
   :root { --teal: #0F766E; --clay: #B4532A; --tealRgb: 15,118,110; --clayRgb: 180,83,42; --navy: #4C1D95; --blue: #6D28D9; --line: #E6E1F0; --sec: #6B6680; --bg: #F3EFFA; --green: #12A647; --red: #E62E2E;
     --card: #fff; --ink: #111; --ink2: #333; --tint: #F5F0FE; --bar: rgba(255,255,255,.94); --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08); color-scheme: light; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --teal: #2DD4BF; --clay: #F0875A; --tealRgb: 45,212,191; --clayRgb: 240,135,90; --navy: #2A1458; --blue: #8B5CF6; --line: #2E2840; --sec: #A49DB8; --bg: #110D1A; --green: #34C46A; --red: #FF5A5A;
@@ -351,6 +355,7 @@
     </ul>
     <p class="small">The member app needs an access key. If you don't have one, the free 4-step read on the home page has tonight's market, sectors, leaders and setups.</p>
     <div class="wact"><button type="button" class="wgold" id="welcomeKey">I have an access key</button><a class="wplain" href="/">← Free nightly read</a></div>
+    <p class="wmsg" id="welcomeMsg" hidden></p>
   </section>
   <section class="card" data-tab="charts">
     <h2>Step 1 - Choose stocks</h2>
@@ -711,7 +716,7 @@
       <div class="brhead"><b>Tonight’s results</b><button type="button" class="link2" id="eveRefresh">Refresh</button></div>
       <p class="small" id="eveText"></p>
       <button type="button" class="vbtn" id="eveShow" hidden></button>
-      <label class="toggle small" style="margin-top:8px"><span>Auto-save every evening to the “Scan · …” watchlists</span><input type="checkbox" id="eveAuto" checked></label>
+      <label class="toggle small" style="margin-top:8px"><span>Auto-save every evening to the “Scan · …” watchlists</span><input type="checkbox" id="eveAuto"></label>
       <p class="small">Or scan now with your own settings / list:</p>
     </div>
     <button type="button" id="vScan" class="vbtn">Scan for VCP</button>
@@ -913,8 +918,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="symbols.js?v=88"></script>
-<script src="app.js?v=88"></script>
+<script src="symbols.js?v=89"></script>
+<script src="app.js?v=89"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

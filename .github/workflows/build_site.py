@@ -9,7 +9,7 @@ import html, json, os, sys, datetime as dt
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SITE = "https://ganeshcharts.com"
-VER = "11"
+VER = "12"
 MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 # scanner modes shown on the site (must match SCANS in market.js)
 SCAN_KEYS = ["ep", "bottom", "kell", "qulla", "tight", "vcp", "manas", "start", "startlive", "flag", "base", "india", "undercut", "smc", "rvol", "canslim"]
@@ -38,14 +38,15 @@ def n_in(v):
     return ("-" if neg else "") + s
 
 
-def pct(a, b):
-    return round(a / max(1, a + b) * 100)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import breadth_read as BR  # noqa: E402  the ONE breadth read
 
 
 def market_read(r):
-    p50 = pct(r["a50"], r["b50"])
-    score = round(0.5 * p50 + 0.5 * pct(r["h1m"], r["l1m"]))
-    return p50, score
+    """p50 and score as written into data/breadth.json by breadth_read.py (never recomputed here)."""
+    if r.get("score") is None:
+        r.update(BR.read(r))     # only for a breadth.json written before the fields existed; same function
+    return r["p50"], r["score"]
 
 
 WORD = {
@@ -59,7 +60,7 @@ WORD = {
 
 
 def word_of(score):
-    return "Strong" if score >= 60 else "Weak" if score <= 40 else "Mixed"
+    return BR.word_of(score)
 
 
 def compute():
@@ -132,7 +133,70 @@ def compute():
         "stats": [("Above 50-day average", f"{p50}%", p50 >= 50), ("1-month highs vs lows", hl, t["h1m"] >= t["l1m"]),
                   ("Industries turning up", str(len(turn)), None), ("Stocks at RS 90+", n_in(rs90), None)],
     })
+    v.update(universe(t, B, S, SC, I, by))
+    v.update({"a50": n_in(t["a50"]), "n50": n_in(t["a50"] + t["b50"]), "p50x": f"{t['p50x']:.1f}", "hlx": f"{t['hlx']:.1f}",
+              "rawScore": f"{0.5 * t['p50x'] + 0.5 * t['hlx']:.2f}"})
+    v.update(contacts())
     return v, t["d"]
+
+
+def universe(t, B, S, SC, I, by):
+    """ONE universe table for tonight, from the same files every panel reads. Returns the methodology table and the
+    one-line note under each panel (static HTML; market.js no longer rewrites them)."""
+    st = S["s"]
+    Q, SU = {}, {}
+    for name in ("quality", "setups"):
+        try:
+            (Q if name == "quality" else SU).update(load(f"data/{name}.json"))
+        except Exception:
+            pass
+    cls = B.get("classes") or Q.get("classes") or {}
+    nsym, wd, nd = Q.get("symbols", SC.get("universe", 0)), Q.get("withData", 0), Q.get("noData", 0)
+    nd = nd if isinstance(nd, int) else len(nd)
+    sc_n, sc_nd = SC.get("universe", SC.get("scanned", 0)), SC.get("noData", 0)
+    n50, n200 = t["a50"] + t["b50"], t["a200"] + t["b200"]
+    nInd = len(by); nInd3 = sum(1 for a in by.values() if len(a) >= 3); nInd8 = sum(1 for a in by.values() if len(a) >= 8)
+    nLiqInd = len([k for k in I if k != "_market"]); nLiqSmall = sum(1 for k, x in I.items() if k != "_market" and x.get("n", 0) < 8)
+    liq1 = sum(1 for e in st.values() if (e.get("t") or 0) >= 1)
+    noInd = sum(1 for e in st.values() if not e.get("i"))
+    c = (SU or {}).get("counts") or {}
+    d = fmt_date(t["d"])
+    rows = [
+        ("NSE symbol list", nsym, "NSE equity list (main board + SME), ETFs included.", "—"),
+        ("Prices returned — breadth fetch", wd, f"Symbols Yahoo returned prices for in the breadth run ({nd} returned none; listed under data quality).", "Unlisted / suspended / not on Yahoo."),
+        ("Prices returned — scan fetch", sc_n - sc_nd, f"Symbols with prices in the evening-scan run ({sc_nd} none) — Step 4 scanners.",
+         f"The scans download prices separately, about an hour later, so {abs((sc_n - sc_nd) - wd)} symbols answered one fetch and not the other."),
+        ("Classified", sum(cls.values()), " · ".join(f"{k} {n_in(v)}" for k, v in cls.items()) + " (from NSE's own lists).", "Equals the breadth fetch: every symbol with prices gets one class."),
+        ("Companies traded today", t["n"], f"Companies with a price on {d} — every Step 1 breadth number.", f"{n_in(cls.get('company', 0) - t['n'])} companies did not trade today."),
+        ("… with 50-day history", n50, "Companies counted in “% above the 50-day” (and the breadth score).", f"{t['n'] - n50} are too new for a 50-day average."),
+        ("… with 200-day history", n200, "Companies counted in “% above the 200-day”.", f"{t['n'] - n200} are too new."),
+        ("Companies tracked", len(st), "Traded at least once in the last 5 sessions — every stock list, Step 2 industries and Step 3.", "Includes companies that skipped today, so a stock does not vanish from its industry for one quiet day."),
+        ("Liquid companies (₹1 Cr+)", liq1, f"20-day average turnover ₹1 Cr+, tracked companies — momentum list; liquid breadth counts the {n_in(t.get('nL') or 0)} of them that traded today.", "Turnover filter."),
+        ("RS-rated", S.get("rsUniverse", 0), "₹1 Cr+ turnover, price ₹10+, about a year of history — RS rating (Step 3).", "Turnover, price and history filters."),
+        ("New-issue RS", S.get("rsNewUniverse", 0), "Same filters but 3–12 months of history — ranked separately.", "Too young for the main rating."),
+        ("Industries", nInd, f"Yahoo Finance industries among tracked companies ({n_in(noInd)} companies unclassified). {nInd3} have 3+ companies (picker), {nInd8} have 8+ (ranked).", "Industry-size minimums."),
+        ("Industries, liquid view", nLiqInd, f"Industries with 3+ companies at ₹0.5 Cr+ turnover — the turnaround list; {nLiqSmall} have fewer than 8 and are flagged low sample.", "Counts only liquid companies, so an industry shows fewer companies here than in the picker."),
+    ]
+    if c:
+        rows += [("Scanner rows", c["rows"], f"Results from all scanners — {n_in(c['unique'])} unique stocks (a stock found by 3 scanners is 3 rows).", "Rows, not stocks."),
+                 ("After the tradability gate", c["gatedRows"], f"Rows ({n_in(c['gatedUnique'])} unique stocks) that pass the gate.", "ETFs, surveillance, price, turnover, history."),
+                 ("Live, in-cap setups", c["actionableUnique"], "Unique stocks with a watching or triggered setup inside the risk caps.", "Study-only, extended, fell-back, expired and no-trigger rows left out."),
+                 ("Pass the regime gate", c.get("qualified", c["shortlist"]), f"Unique stocks passing tonight's regime gate; the top {c['shortlist']} by rank are shown.", "RS, risk, turnover and results filters.")]
+    tbl = "".join(f"<tr><td>{html.escape(a)}</td><td class='n'>{n_in(n)}</td><td>{html.escape(b)}</td><td>{html.escape(w)}</td></tr>" for a, n, b, w in rows)
+    table = (f"<table><thead><tr><th scope='col'>Set ({d})</th><th scope='col'>Count</th><th scope='col'>Definition — used by</th><th scope='col'>Why it differs</th></tr></thead><tbody>{tbl}</tbody></table>")
+    link = ' <a href="/methodology/#universes">All counts →</a>'
+    notes = {
+        "uniPulse": f"the {n_in(t['n'])} NSE-listed companies that traded on {d} — ETFs, index funds, REITs and InvITs left out. “% above the 50-day” counts the {n_in(n50)} with 50 sessions of history.{link}",
+        "uniHl": f"the same {n_in(t['n'])} companies; intraday high / low past the previous 21 / 126 / 252 sessions, full window of history required. Tapping a number lists the same companies.{link}",
+        "uniInd": f"{n_in(len(st))} companies traded in the last 5 sessions, in {nInd} Yahoo Finance industries: {nInd3} with 3+ companies are in the picker (counts = all tracked companies), {nInd8} with 8+ are ranked. {n_in(noInd)} companies have no industry.{link}",
+        "uniTurn": f"{nLiqInd} industries with 3+ liquid companies (₹0.5 Cr+ turnover) — counts here are liquid companies only, so they are smaller than the picker's; fewer than 8 = low sample.{link}",
+        "uniRs": f"{n_in(S.get('rsUniverse', 0))} companies rated: ₹1 Cr+ average daily turnover, price ₹10+, about a year of history.{link}",
+        "uniMom": f"{n_in(liq1)} companies with ₹1 Cr+ average daily turnover (of {n_in(len(st))} tracked).{link}",
+        "uniRsu": f"the {n_in(S.get('rsUniverse', 0))} RS-rated companies, measured against the Nifty 500.{link}",
+        "uniScan": f"{n_in(sc_n - sc_nd)} of the {n_in(sc_n)} NSE symbols had prices in the scan run on {fmt_date(SC.get('dataDate', t['d']))} ({n_in(sc_nd)} none); each scanner then applies its own rules, and Step 4 applies the tradability gate.{link}",
+        "uniGate": "companies only, after the tradability gate." + link,
+    }
+    return {"universeTable": table, **notes}
 
 
 PAGES = {
@@ -159,6 +223,24 @@ def contact_html(m):
     href = ("mailto:" + url) if key == "email" and not url.startswith("mailto:") else url
     ext = "" if href.startswith("mailto:") else ' target="_blank" rel="noopener"'
     return f'<a class="cbtn" href="{html.escape(href)}"{ext}>{label}</a>'
+
+
+def contacts():
+    """Option (a): no dead buttons. A contact appears only once site/config.json holds a real link for it; until then
+    the hero and About show nothing and the footer carries one honest line."""
+    import re
+    cfg = json.load(open(os.path.join(ROOT, "site", "config.json"), encoding="utf-8")).get("contact", {})
+    live = [k for k in CONTACT_LABEL if (cfg.get(k) or "").strip() and not cfg[k].strip().startswith("YOUR_")]
+    btn = lambda keys: "".join(contact_html(re.match(r"(.*)", k)) for k in keys if k in live)
+    sub = [k for k in ("telegram", "whatsapp", "email") if k in live]
+    if not live:
+        return {"navContact": "", "hookHero": "", "contactRow": "", "contactAbout": "",
+                "footHook": '    <p class="small" style="margin-top:12px">Daily read by Telegram / email — coming soon.</p>'}
+    return {"navContact": '<a href="#contact">Contact</a>',
+            "hookHero": (f'  <div class="hook" id="hookHero"><b>Get tonight\'s 4-step read after every close:</b>\n    {btn(sub)}</div>' if sub else ""),
+            "contactRow": '          <div><dt>Contact</dt><dd>Links below.</dd></div>',
+            "contactAbout": f'        <div class="contact card-on-light" id="contact">{btn(live)}</div>',
+            "footHook": (f'    <div class="hook" style="margin-top:12px"><b>Tonight\'s read after every close:</b>{btn(sub)}</div>' if sub else "")}
 
 
 def og_image(v, d):
@@ -220,7 +302,7 @@ def main():
     out = {}
     for slug, (tab, title, path) in PAGES.items():
         desc = {
-            "market": f"Data to {v['date']}: market {v['word'].lower()}, breadth {v['score']}/100, {v['p50']}% of NSE stocks above the 50-day, {v['hl']} fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.",
+            "market": f"Data to {v['date']}: market {v['word'].lower()}, breadth {v['score']}/100, {v['p50']}% of NSE-listed companies above the 50-day, {v['hl']} fresh 1-month highs vs lows. A free 4-step nightly read for swing traders.",
             "sectors": f"Data to {v['date']}: industries where NSE fresh highs cluster and {v['turn']} turnaround industries. Step 2 of the Ganesh Charts nightly read.",
             "stocks": f"Data to {v['date']}: {v['rs90']} NSE stocks at RS 90+, broad momentum and RS improving this week. Step 3 of the Ganesh Charts nightly read.",
             "setups": f"Data to {v['date']}: tonight's NSE breakout setups from {v['nscan']} scanners — episodic pivots, bottoms, Kell, Qullamaggie, VCP and more, with triggers and risk.",

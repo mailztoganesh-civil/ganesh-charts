@@ -5021,30 +5021,31 @@ async function loadEvening(force) {
     EVE = res.ok ? await res.json() : null;
   } catch { EVE = null; }
   eveUI();
-  autoSaveEvening();
+  autoSaveEvening(false);                 // only if the member switched auto-save on (default off); silent on load
 }
 /* Auto-save: each new evening scan replaces the "Scan · …" watchlists (once per scan, on any device) */
 const EVE_AUTO = "gc:eveAuto", EVE_SAVED = "gc:eveSaved";
-function eveAutoOn() { try { return localStorage.getItem(EVE_AUTO) !== "0"; } catch { return true; } }
-function autoSaveEvening() {
-  if (!EVE || !EVE.modes || !eveAutoOn()) return;
+function eveAutoOn() { try { return localStorage.getItem(EVE_AUTO) === "1"; } catch { return false; } }   // default OFF
+const appLocked = () => document.documentElement.classList.contains("locked");
+function autoSaveEvening(announce) {
+  if (!EVE || !EVE.modes || !eveAutoOn() || appLocked()) return;
   let last = ""; try { last = localStorage.getItem(EVE_SAVED) || ""; } catch {}
   if (last === EVE.updated) return;
   const at = new Date(EVE.updated).getTime();
   // skip if a synced device already saved this scan (lists carry the scan time)
   const already = WL.lists.some(l => l.scanMode && l.items.some(i => i.scanAt === at));
-  let n = 0, total = 0;
+  let n = 0, total = 0; const uniq = new Set();
   if (!already) {
     for (const [key, e] of Object.entries(EVE.modes)) {
       if (!e || !Array.isArray(e.results)) continue;
       if (!e.results.length && !scanListFor(key, false)) continue;   // don't create empty lists
       saveScanResults(key, e.results, at, true);
-      n++; total += e.results.length;
+      n++; total += e.results.length; e.results.forEach(r => uniq.add(r.symbol));
     }
     if (n) wlSave();
   }
   try { localStorage.setItem(EVE_SAVED, EVE.updated); } catch {}
-  if (n) toast(`Tonight\u2019s results saved to ${n} scanner watchlist${n > 1 ? "s" : ""} (${total} stocks)`);
+  if (n && announce) toast(`Saved to ${n} scanner watchlist${n > 1 ? "s" : ""}: ${total} scanner rows, ${uniq.size} unique stocks (raw scanner results, before the website's tradability gate)`);
 }
 function eveKey() {
   const m = $("vMode").value;
@@ -5093,7 +5094,7 @@ function showEvening() {
 $("eveShow").onclick = showEvening;
 if ($("eveAuto")) {
   $("eveAuto").checked = eveAutoOn();
-  $("eveAuto").onchange = () => { try { localStorage.setItem(EVE_AUTO, $("eveAuto").checked ? "1" : "0"); } catch {} if ($("eveAuto").checked) { try { localStorage.removeItem(EVE_SAVED); } catch {} autoSaveEvening(); } };
+  $("eveAuto").onchange = () => { try { localStorage.setItem(EVE_AUTO, $("eveAuto").checked ? "1" : "0"); } catch {} if ($("eveAuto").checked) { try { localStorage.removeItem(EVE_SAVED); } catch {} autoSaveEvening(true); } };
 }
 $("eveRefresh").onclick = () => loadEvening(true);
 if ($("sWhen")) $("sWhen").addEventListener("change", eveUI);
@@ -5901,5 +5902,18 @@ try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =
   const has = !!getApiKey();
   const w = document.getElementById("welcome"), f = document.getElementById("keyFoot");
   if (f) f.hidden = !has;
-  if (w) { w.hidden = has; const b = document.getElementById("welcomeKey"); if (b) b.onclick = () => { changeApiKey(); setTimeout(() => { if (getApiKey()) { w.hidden = true; if (f) f.hidden = false; } }, 300); }; }
+  const msg = document.getElementById("welcomeMsg");
+  const lock = (on, why) => { document.documentElement.classList.toggle("locked", on); if (w) w.hidden = !on; if (f) f.hidden = on; if (msg) { msg.hidden = !why; msg.textContent = why || ""; } };
+  // a stored key is checked once with the price server; a refused key locks the app again
+  const verify = async () => {
+    const k = getApiKey(); if (!k) return lock(true);
+    try {
+      const r = await fetch(`${OHLC_API_BASE}?symbol=RELIANCE&range=5d&interval=1d&key=${encodeURIComponent(k)}`, { cache: "no-store" });
+      if (r.status === 401) { try { localStorage.removeItem(KEY_STORE); } catch {} return lock(true, "That access key was not accepted."); }
+    } catch { /* offline: keep the member's key, the app shows its own fetch errors */ }
+    lock(false);
+  };
+  lock(!has);
+  if (has) verify();
+  if (w) { const b = document.getElementById("welcomeKey"); if (b) b.onclick = () => { changeApiKey(); setTimeout(() => { if (getApiKey()) { lock(false); verify(); location.reload(); } }, 300); }; }
 })();

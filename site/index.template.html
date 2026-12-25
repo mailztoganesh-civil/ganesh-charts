@@ -291,6 +291,16 @@
   table.st2 .st-w { color: var(--sec); } table.st2 .st-t { color: var(--teal); font-weight: 700; }
   table.st2 .ev { color: var(--clay); font-size: 11px; display: block; white-space: normal; }
   table.st2:not(.all) .x2 { display: none; }
+  table.st2 .st-f { color: var(--clay); font-weight: 700; } table.st2 td.rk { font-weight: 700; color: var(--accent); }
+  table.st2 .stk { min-width: 0; max-width: 100%; }
+  table.st2 td:not(:nth-child(2)) .co { white-space: normal; max-width: 26ch; }
+  table.st2 .stk .co { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.stc { border-collapse: collapse; font-size: 11.5px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  table.stc th { color: var(--sec); font-weight: 600; padding: 3px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  table.stc td { padding: 3px 6px; text-align: right; } table.stc td.z { color: var(--sec); opacity: .55; } table.stc td.tot { font-weight: 700; }
+  .slnote { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
+  /* drill-downs land below the sticky step bar */
+  .panel, .grp, .scan, section.card, table.st2 tr, .irow, [id^="read-"] { scroll-margin-top: calc(var(--navh, 64px) + 14px); }
   /* phones: each setup becomes a compact card instead of a wide table */
   @media (max-width: 640px) {
     .twrap.sl { overflow: visible; }
@@ -303,7 +313,9 @@
     table.st2 td:nth-child(2) { display: block; position: static; max-width: none; min-width: 0; padding-bottom: 4px; }
     table.st2 td:nth-child(2)::before, table.st2 td:nth-child(3)::before { display: none; }
     table.st2 td:nth-child(3) { display: block; padding-bottom: 2px; }
-    table.st2 td .co { display: inline; margin-left: 4px; }
+    table.st2:not(.all) .x1 { display: none; }
+    table.st2 .stk .co { display: block; margin-left: 0; max-width: calc(100vw - 72px); }
+    table.st2 td.rk::before { content: "Rank"; }
   }
   .grp { margin-top: 12px; } .grp > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
   .grp p { font-size: 13px; color: var(--sec); margin: 4px 0 8px; }
@@ -317,7 +329,7 @@
     <span class="bword"><span>Ganesh<b>Charts</b></span><small>Market Research &amp; Analytics</small></span>
   </a>
   <nav class="mainnav" aria-label="Sections">
-    <a href="/market/" data-go="market">Market</a><a href="/sectors/" data-go="sectors">Sectors</a><a href="/stocks/" data-go="stocks">Stocks</a><a href="/setups/" data-go="setups">Setups</a><a href="#contact">Contact</a>
+    <a href="/market/" data-go="market">Market</a><a href="/sectors/" data-go="sectors">Sectors</a><a href="/stocks/" data-go="stocks">Stocks</a><a href="/setups/" data-go="setups">Setups</a>{{navContact}}
   </nav>
   <div class="topact">
     <button type="button" id="themeBtn" class="ghost" aria-label="Switch light / dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
@@ -345,8 +357,7 @@
   <p class="lede">A 4-step nightly read for swing traders: market breadth, industry leadership, relative-strength leaders and tonight's breakout setups — computed across NSE stocks after every close.</p>
   <div class="ctas"><a class="btn primary" href="/market/" data-go="market" data-scroll="1">Start tonight's 4-step read →</a><a class="btn" href="/setups/" data-go="setups" data-scroll="1">Tonight's setups</a></div>
   <p class="heronote"><span aria-hidden="true">▶</span> New here? <button type="button" class="linkbtn" id="vidOpen">Watch the 2:21 walkthrough</button> · For learning only — not buy or sell advice.</p>
-  <div class="hook" id="hookHero"><b>Get tonight's 4-step read after every close:</b>
-    <a class="cbtn" data-contact="telegram">Telegram</a><a class="cbtn" data-contact="whatsapp">WhatsApp</a><a class="cbtn" data-contact="email">Email</a></div>
+{{hookHero}}
 </div></section>
 
 <dialog class="vid" id="vidDlg" aria-label="Ganesh Charts walkthrough video">
@@ -368,7 +379,7 @@
     <h3>Market pulse</h3>
     <p class="small" id="pulseNote"><span class="sk l" style="width:40%"></span></p>
     <div class="tiles" id="tiles"><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span></div>
-    <p class="uni" id="uniPulse">Every NSE stock and ETF that traded on the day.</p>
+    <p class="uni" id="uniPulse">{{uniPulse}}</p>
   </section>
 
   <div class="grid two">
@@ -382,7 +393,7 @@
       <span class="seg" id="hlRange" role="group" aria-label="Chart range"><button type="button" data-r="63" class="on">3M</button><button type="button" data-r="126">6M</button><button type="button" data-r="250">1Y</button></span>
       <canvas class="ch" id="hlChart" role="img" aria-label="Fresh highs and lows over time"></canvas>
       <p class="small" id="hlCap"></p>
-      <p class="uni" id="uniHl">Stocks and ETFs that traded; the tap-through lists show companies only.</p>
+      <p class="uni" id="uniHl">{{uniHl}}</p>
     </section>
 
     <section class="card" id="heat60">
@@ -424,7 +435,7 @@
       <div id="indPanel"></div>
       <div id="indList"><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></div>
       <button type="button" class="more" id="indMore">Show more industries</button>
-      <p class="uni" id="uniInd">Industries with 3+ listed companies (Yahoo Finance classification).</p>
+      <p class="uni" id="uniInd">{{uniInd}}</p>
     </section>
 
     <section class="card" id="turn">
@@ -433,7 +444,7 @@
       <p class="small" id="turnNote"><span class="sk l"></span></p>
       <div id="turnPanel"></div>
       <div id="turnList"><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></div>
-      <p class="uni" id="uniTurn">Industries with 3+ liquid companies (₹0.5 Cr+ average daily turnover).</p>
+      <p class="uni" id="uniTurn">{{uniTurn}}</p>
     </section>
   </div>
   <a class="nextstep" href="/stocks/" data-go="stocks" data-scroll="1">Next: the strongest stocks <span aria-hidden="true">→</span></a>
@@ -452,7 +463,7 @@
       <p class="small" id="rsNote"><span class="sk l"></span></p>
       <div class="chips" id="rsChips"><span class="sk r" style="width:100%"></span></div>
       <button type="button" class="more" id="rsMore">Show more</button>
-      <p class="uni" id="uniRs">Liquid companies only: ₹1 Cr+ average daily turnover, price ₹10+, about a year of history; ETFs and index funds left out.</p>
+      <p class="uni" id="uniRs">{{uniRs}}</p>
     </section>
 
     <section class="card" id="mom">
@@ -466,7 +477,7 @@
       <div class="chips" id="momChips"><span class="sk r" style="width:100%"></span></div>
       <h4 class="sub">Industries by share passing</h4>
       <div id="momIndList"></div>
-      <p class="uni" id="uniMom">Companies with ₹1 Cr+ average daily turnover.</p>
+      <p class="uni" id="uniMom">{{uniMom}}</p>
     </section>
   </div>
 
@@ -486,7 +497,7 @@
     <p class="small" id="rsuNote"><span class="sk l"></span></p>
     <div class="rsugrid" id="rsuList"></div>
     <button type="button" class="more" id="rsuMore" hidden>Show more</button>
-    <p class="uni" id="uniRsu">RS-rated companies with ₹1 Cr+ average daily turnover.</p>
+    <p class="uni" id="uniRsu">{{uniRsu}}</p>
   </section>
   <a class="nextstep" href="/setups/" data-go="setups" data-scroll="1">Next: tonight's setups <span aria-hidden="true">→</span></a>
 </div>
@@ -502,14 +513,14 @@
     <div class="slctl"><label><input type="checkbox" id="slAll"> Show every column</label></div>
     <div class="twrap sl"><table class="st2" id="slTable"><tbody><tr><td><span class="sk r"></span><span class="sk r"></span><span class="sk r"></span></td></tr></tbody></table></div>
     <div id="slGroups"></div>
-    <p class="uni" id="uniGate">Companies only, after the tradability gate.</p>
+    <p class="uni" id="uniGate">{{uniGate}}</p>
   </section>
 
   <section class="card" id="scans">
     <h3>All scanners</h3>
     <p class="small" id="scanNote"><span class="sk l"></span></p>
     <div class="scans" id="scanGrid"><span class="sk c"></span><span class="sk c"></span><span class="sk c"></span></div>
-    <p class="uni" id="uniScan">Every symbol in the NSE list that had price data on the day.</p>
+    <p class="uni" id="uniScan">{{uniScan}}</p>
   </section>
   <a class="nextstep" href="/market/" data-go="market" data-scroll="1"><span aria-hidden="true">↺</span> Start again at step 1</a>
 </div>
@@ -526,10 +537,10 @@
         <dl class="facts2">
           <div><dt>Data</dt><dd>End-of-day prices from Yahoo Finance for the NSE equity list; industries from Yahoo Finance; quarterly results for the earnings checks.</dd></div>
           <div><dt>Updates</dt><dd>Weekdays after the close: breadth about 4:45 pm IST, scans about 5:40–7:10 pm IST (later if the servers are busy).</dd></div>
-          <div><dt>Contact</dt><dd>Links below.</dd></div>
+{{contactRow}}
         </dl>
         <p class="anote">For learning only — not buy or sell advice.</p>
-        <div class="contact card-on-light" id="contact"><a class="cbtn" data-contact="telegram">Telegram</a><a class="cbtn" data-contact="whatsapp">WhatsApp</a><a class="cbtn" data-contact="email">Email</a><a class="cbtn" data-contact="x">X</a><a class="cbtn" data-contact="youtube">YouTube</a></div>
+{{contactAbout}}
       </div>
     </div>
   </section>
@@ -538,7 +549,7 @@
   <div class="fcol">
     <a class="brand" href="/"><img class="lmark" src="/logo.png?v=2" width="30" height="30" alt=""><span>Ganesh<b>Charts</b></span></a>
     <p>A free, end-of-day read of the National Stock Exchange of India — built for swing traders who want the whole market in one view.</p>
-    <div class="hook" style="margin-top:12px"><b>Tonight's read after every close:</b><a class="cbtn" data-contact="telegram">Telegram</a><a class="cbtn" data-contact="whatsapp">WhatsApp</a><a class="cbtn" data-contact="email">Email</a></div>
+{{footHook}}
   </div>
   <div class="fcol">
     <h2 class="fh">Methodology</h2>

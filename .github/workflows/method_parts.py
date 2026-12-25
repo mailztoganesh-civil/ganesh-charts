@@ -57,19 +57,31 @@ def setups_html(root):
     SU = _load(root, "setups.json")
     if not SU:
         return "<p>The Step 4 engine has not run yet.</p>"
-    c, cfg, R = SU["counts"], SU["config"], SU["regime"]
-    rg = "".join(f"<tr><td>{k}</td><td>{v['rs']}+</td><td>{v['risk']:g}% or less</td><td>₹{v['turnover']:g} Cr+</td><td>{v['max']}</td><td>{'shown apart' if v['countertrend']=='separate' else 'labelled'}</td></tr>" for k, v in cfg["REGIME"].items())
-    W = cfg["RANK"]
-    per = "".join(f"<tr><td>{E(SU['names'].get(m, m))}</td><td class='n'>{p['rows']}</td><td class='n'>{p['afterGate']}</td><td class='n'>{p['watching']}</td><td class='n'>{p['triggered']}</td><td class='n'>{p['extended']}</td><td class='n'>{p['study']}</td><td>{E(', '.join(f'{k} {v}' for k, v in p['removed'].items()))}</td></tr>" for m, p in SU["perScanner"].items())
+    c, cfg, R, T = SU["counts"], SU["config"], SU["regime"], SU.get("text") or {}
+    ed = lambda v: v.get("earnings_days", cfg.get("EARNINGS_GATE_DAYS"))
+    rg = "".join(f"<tr><td>{k}</td><td>{v['rs']}+</td><td>{v['risk']:g}% or less</td><td>₹{v['turnover']:g} Cr+</td><td>none within {ed(v)} days</td><td>{v['max']}</td><td>{'shown apart' if v['countertrend']=='separate' else 'labelled'}</td></tr>" for k, v in cfg["REGIME"].items())
+    ST = ("watching", "triggered", "fellBack", "extended", "study", "stale", "noTrigger")
+    per = "".join(f"<tr><td>{E(SU['names'].get(m, m))}</td><td class='n'>{p['rows']}</td><td class='n'>{p['afterGate']}</td>" + "".join(f"<td class='n'>{p.get(k, 0)}</td>" for k in ST)
+                  + f"<td>{E(', '.join(f'{k} {v}' for k, v in p['removed'].items()))}</td></tr>" for m, p in SU["perScanner"].items())
+    states = "".join(f"<li>{E(T['states'][k])}</li>" for k in ST if T.get("states", {}).get(k))
+    vrows = "".join(f"<tr><td>{E(SU['names'].get(m, m))}</td><td class='n'>{cfg['VALID_SESSIONS_BY_SCANNER'].get(m, cfg['VALID_SESSIONS'])}</td></tr>" for m in SU["perScanner"])
+    g = c.get("groups") or {}
+    gl = " · ".join(f"{lab} {g[k]['rows']} rows / {g[k]['stocks']} stocks" for k, lab in (("triggered", "triggered"), ("fellBack", "fell back"), ("extended", "extended"), ("study", "study only"), ("stale", "expired"), ("noTrigger", "no trigger yet")) if k in g)
     return f"""<h3>1. Tradability gate (every scanner)</h3>
 <p>Companies only (no ETFs, index funds, REITs / InvITs); 20-day average turnover ₹{cfg['MIN_TURNOVER_CR']:g} Cr+; close ₹{cfg['MIN_PRICE']:g}+; not under NSE ASM / GSM surveillance, not in the trade-to-trade (BE / BZ) series, and not apparently locked at a circuit (high = low on a 4.9%+ move — a heuristic, flagged as such); and enough history for the scanner's own lookbacks (60–252 sessions, per scanner). Surveillance and series come from NSE's lists: {E(json.dumps(SU.get('universeSources')))}.</p>
-<h3>2. Honest plan</h3>
-<p>Trigger = the scanner's pivot + {cfg['TRIGGER_BUFFER']*100:g}% buffer. <b>Confirmation rule (everywhere): a session must close at or above the trigger</b> — not just trade through it. Stop = the scanner's <b>structural</b> stop (flag low, base low, EP-day low, undercut low, contraction low, entry-day low …), never a fixed percentage. Risk = (trigger − stop) ÷ trigger. Rows with risk above {cfg['MAX_RISK_PCT']:g}% or above {cfg['MAX_RISK_ADR']:g}× the stock's ADR go to <i>study only</i> (this is where same-day episodic pivots usually land; the tradeable EP is the delayed one). <i>Watching</i> = close below the trigger; <i>triggered</i> = closed past it by no more than min({cfg['MAX_EXT_PCT']:g}%, {cfg['MAX_EXT_ADR']:g}× ADR); beyond that = <i>extended</i>. Each setup is valid for {cfg['VALID_SESSIONS']} sessions from the night it first appeared (strong-start entries {cfg['VALID_SESSIONS_BY_SCANNER'].get('startlive')}), then it is <i>expired</i>. Results / ex-dates within {cfg['EVENT_DAYS']} days are flagged ⚑ when NSE's event calendar answers ({E(SU.get('events',''))}).</p>
+<h3>2. Honest plan and states</h3>
+<p>Trigger = the scanner's pivot + {cfg['TRIGGER_BUFFER']*100:g}% buffer. <b>Confirmation rule (everywhere): a session must close at or above the trigger</b> — not just trade through it. Strong-start entries count as triggered on their entry day (the scanner's own rule). Stop = the scanner's <b>structural</b> stop (flag low, base low, EP-day low, undercut low, contraction low, entry-day low …), never a fixed percentage. Risk = (trigger − stop) ÷ trigger. Same-day episodic pivots usually land in study only; the tradeable EP is the delayed one. One set of states, used by the shortlist, the scanner groups, the nightly archive and the grading:</p>
+<ul>{states}</ul>
+<p><b>Validity.</b> {E(T.get('validity', ''))}</p>
+<table><thead><tr><th>Scanner</th><th>Valid for (sessions)</th></tr></thead><tbody>{vrows}</tbody></table>
+<p><b>Earnings and events.</b> {E(T.get('earnings', ''))} Tonight: {E(SU.get('events', ''))}.</p>
 <h3>3. Regime gate and the shortlist</h3>
-<table><thead><tr><th>Step 1 regime</th><th>RS</th><th>Risk</th><th>Turnover</th><th>Max stocks</th><th>Countertrend</th></tr></thead><tbody>{rg}</tbody></table>
-<p>Countertrend scanners: bottom finder, first base after the turn, CHoCH + gap, undercut & rally. One row per stock: of all its valid (watching / triggered, in-cap, not expired) setups, the one with the <b>tightest structural stop</b> gives the trigger and stop, and its scanner is named; badges list every scanner that found the stock (they are not independent confirmations — most share the same price data). <b>Composite rank (0–100)</b> = {W['rs']} × (RS − 1) ÷ 98 + {W['risk_adr']} × (1 − min(risk ÷ ADR, 1)) + {W['proximity']} × (1 − min(|distance to trigger|, 5%) ÷ 5%) + {W['liquidity']} × log10(turnover) ÷ log10(500) (capped at 1) + {W['confluence']} × min(scanners − 1, 3) ÷ 3 + {W['sector']} × the industry's leadership percentile (share at a 3-month high, industries with {cfg['SECTOR_MIN_COMPANIES']}+ companies; 0.5 if unranked). The weights are a starting point, not fitted to results.</p>
-<p>Tonight ({SU['date']}, {R['word']} {R['score']}/100): <b>{c['rows']:,}</b> scanner rows ({c['unique']:,} unique stocks) → <b>{c['gatedRows']:,}</b> rows / {c['gatedUnique']:,} stocks after the gate → <b>{c['actionableUnique']}</b> stocks with a live, in-cap setup → <b>{c['shortlist']}</b> in the shortlist (+{c['countertrend']} countertrend).</p>
-<table><thead><tr><th>Scanner</th><th>Rows</th><th>After gate</th><th>Watching</th><th>Triggered</th><th>Extended</th><th>Study</th><th>Removed by the gate</th></tr></thead><tbody>{per}</tbody></table>"""
+<table><thead><tr><th>Step 1 regime</th><th>RS</th><th>Risk</th><th>Turnover</th><th>Results</th><th>Max stocks</th><th>Countertrend</th></tr></thead><tbody>{rg}</tbody></table>
+<p class="note">{E(T.get('regimeNote', ''))}</p>
+<p>Countertrend scanners: bottom finder, first base after the turn, CHoCH + gap, undercut & rally. One row per stock: of all its live (watching / triggered, in-cap, not expired) setups, the one with the <b>tightest structural stop</b> gives the trigger and stop, and its scanner is named; badges list every scanner that found the stock (they are not independent confirmations — most share the same price data). {E(T.get('rank', ''))}</p>
+<p>Tonight ({SU['date']}, {R['word']} {R['score']}/100): <b>{c['rows']:,}</b> scanner rows ({c['unique']:,} unique stocks) → <b>{c['gatedRows']:,}</b> rows ({c['gatedUnique']:,} unique stocks) after the tradability gate → <b>{c['actionableUnique']}</b> unique stocks with a live, in-cap setup → <b>{c.get('qualified', c['shortlist'])}</b> stocks pass the {R['word'].lower()}-market gate; the top <b>{c['shortlist']}</b> by rank are shown (+{c['countertrend']} countertrend apart). Groups (all scanners, before the regime gate): {gl}.</p>
+<table><thead><tr><th>Scanner</th><th>Rows found</th><th>After gate</th><th>Watching</th><th>Triggered</th><th>Fell back</th><th>Extended</th><th>Study</th><th>Expired</th><th>No trigger yet</th><th>Removed by the gate</th></tr></thead><tbody>{per}</tbody></table>
+<p class="note">Every column counts scanner rows; the status columns add up to “after gate” for every scanner (checked when the file is built).</p>"""
 
 
 def validation_html(root):
@@ -81,7 +93,7 @@ def validation_html(root):
         return f"{x['mean']:+.2f}% <small>(med {x['median']:+.2f}, up {x['up']:.0f}%, n {x['n']})</small>" if x else "—"
     rows = "".join(f"<tr><td>{E(b)}</td><td class='n'>{o['days']}</td>" + "".join(f"<td>{cell(o, f'ix{h}')}</td>" for h in (5, 10, 20)) + "".join(f"<td>{cell(o, f'ew{h}')}</td>" for h in (5, 20)) + "</tr>" for b, o in V["bands"].items())
     dec = "".join(f"<tr><td>{d['from']}–{d['to']}</td><td class='n'>{d['days']}</td><td>{cell(d, 'ix20')}</td><td>{cell(d, 'ew20')}</td></tr>" for d in V.get("deciles", []))
-    return f"""<p>Forward returns after each session's read, {V.get('from')} to {V.get('to')} ({V.get('sessions')} sessions), on the companies-only breadth: the Nifty 500 (ix) and an equal-weight basket of all companies (ew). {E(V.get('note', ''))} <b>The 40 / 60 bands stay labelled "not validated" until this has more history.</b></p>
+    return f"""<p>Forward returns after each session's read, {V.get('from')} to {V.get('to')} ({V.get('sessions')} sessions), on the companies-only breadth: the Nifty 500 (ix) and an equal-weight basket of all companies (ew). {E(V.get('note', ''))} <b>The 40 / 60 bands stay labelled "not validated" until this has more history.</b> In this sample index forward returns have been mean-reverting (weak readings were followed by the best index returns), so this table is not evidence for the cut-offs; the Step 4 regime gate is about setup quality and failure rate, and is tested by the forward grading of setups by regime below, not by this table.</p>
 <table><thead><tr><th>Band</th><th>Sessions</th><th>Nifty 500 +5</th><th>+10</th><th>+20</th><th>Equal-wt +5</th><th>+20</th></tr></thead><tbody>{rows}</tbody></table>
 {('<table><thead><tr><th>Breadth decile</th><th>Sessions</th><th>Nifty 500 +20</th><th>Equal-wt +20</th></tr></thead><tbody>' + dec + '</tbody></table>') if dec else ''}"""
 
@@ -89,18 +101,19 @@ def validation_html(root):
 def grading_html(root):
     G = _load(root, "grading.json")
     if not G or not G.get("snapshots"):
-        return "<p>Grading started with the first recorded night of setups. Results appear once setups are 5 sessions old; <b>there is not enough history yet to say anything</b> — no performance is claimed.</p>"
-    out = [f"<p>{G['snapshots']} nightly snapshots since {G.get('firstSnapshot')}. A setup triggers when a session closes at or above its trigger (entry = that close); the stop is hit when a later low reaches it (exit at the stop, or the open if it gapped below). R = trigger − stop. Untriggered setups count in the trigger rate. Historical grading, not a promise.</p>"]
+        return "<p>Grading started with the first recorded night of setups. Results appear once setups are 5 sessions old, and are reported by scanner, by state and by regime — setup outcomes in R, kept separate from the index returns in the band test above. <b>there is not enough history yet to say anything</b> — no performance is claimed.</p>"
+    out = [f"<p>{G['snapshots']} nightly snapshots since {G.get('firstSnapshot')}. A setup triggers when a session closes at or above its trigger (entry = that close); the stop is hit when a later low reaches it (exit at the stop, or the open if it gapped below). R = trigger − stop. Untriggered setups count in the trigger rate. The regime rows are setup outcomes, separate from the index returns in the band test above. Historical grading, not a promise.</p>"]
     for h, blk in G["byHorizon"].items():
         a = blk.get("all")
         if not a:
-            out.append(f"<h3>{h} sessions</h3><p>Not enough history yet.</p>"); continue
+            out.append(f"<h3>Grading horizon: {h} sessions after the night recorded</h3><p>Not enough history yet.</p>"); continue
         def row(name, x):
             return f"<tr><td>{E(name)}</td><td class='n'>{x['setups']}</td><td class='n'>{x['triggerRate']}%</td><td class='n'>{x['hit1R']}%</td><td class='n'>{x['hit2R']}%</td><td class='n'>{x['stopped']}%</td><td class='n'>{x['avgR'] if x['avgR'] is not None else '—'}</td><td class='n'>{x['expectancyPerSetup']}</td></tr>"
         rows = row("All setups", a) + (row("Shortlist", blk["shortlist"]) if blk.get("shortlist") else "")
         rows += "".join(row(f"Regime: {k}", v) for k, v in blk["byRegime"].items() if v)
+        rows += "".join(row(f"State that night: {k}", v) for k, v in (blk.get("byState") or {}).items() if v)
         rows += "".join(row(k, v) for k, v in blk["byScanner"].items() if v)
-        out.append(f"<h3>{h} sessions</h3><table><thead><tr><th></th><th>Setups</th><th>Triggered</th><th>+1R hit</th><th>+2R hit</th><th>Stopped</th><th>Avg R (triggered)</th><th>R per setup</th></tr></thead><tbody>{rows}</tbody></table>")
+        out.append(f"<h3>Grading horizon: {h} sessions after the night recorded</h3><table><thead><tr><th></th><th>Setups</th><th>Triggered</th><th>+1R hit</th><th>+2R hit</th><th>Stopped</th><th>Avg R (triggered)</th><th>R per setup</th></tr></thead><tbody>{rows}</tbody></table>")
     return "\n".join(out)
 
 

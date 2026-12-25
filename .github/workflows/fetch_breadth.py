@@ -36,6 +36,9 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import breadth_read as BR  # noqa: E402
+
 # ───────────────────────────── settings (tune here) ─────────────────────────────
 CFG = {
     "keep_days": 250,                 # breadth rows kept
@@ -440,7 +443,7 @@ def grade(P):
                 if i0 + h >= len(dates):
                     continue
                 g = {"date": d0, "h": h, "scanners": row.get("scanners") or [row.get("scanner")], "regime": snap.get("regime"),
-                     "shortlist": bool(row.get("shortlist")), "triggered": False}
+                     "shortlist": bool(row.get("shortlist")), "triggered": False, "state": row.get("state") or "?"}
                 entry = None
                 for j in range(i0 + 1, i0 + h + 1):
                     c = C[s].iloc[j]
@@ -478,14 +481,16 @@ def grade(P):
            "firstSnapshot": os.path.basename(files[0])[:10] if files else None, "byHorizon": {}}
     for h in CFG["grade_horizons"]:
         sel = [x for x in recs if x["h"] == h]
-        by_scan, by_reg = {}, {}
+        by_scan, by_reg, by_state = {}, {}, {}
         for x in sel:
+            by_state.setdefault(x["state"], []).append(x)
             for sc in x["scanners"]:
                 by_scan.setdefault(sc, []).append(x)
             by_reg.setdefault(x["regime"] or "?", []).append(x)
         out["byHorizon"][str(h)] = {"all": agg(sel), "shortlist": agg([x for x in sel if x["shortlist"]]),
                                     "byScanner": {k: agg(v) for k, v in sorted(by_scan.items())},
-                                    "byRegime": {k: agg(v) for k, v in sorted(by_reg.items())}}
+                                    "byRegime": {k: agg(v) for k, v in sorted(by_reg.items())},
+                                    "byState": {k: agg(v) for k, v in sorted(by_state.items())}}
     with open(os.path.join(DATA, "grading.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"grading.json: {len(files)} snapshots, {len(recs)} graded records")
@@ -502,9 +507,7 @@ def validate(rows, P, comp, n500):
     ewi = (1 + ew).cumprod()
     ix = n500.ffill() if n500 is not None else None
     def score(r):
-        p50 = r["a50"] / max(1, r["a50"] + r["b50"]) * 100
-        hl = r["h1m"] / max(1, r["h1m"] + r["l1m"]) * 100
-        return round(0.5 * p50 + 0.5 * hl)
+        return BR.read(r)["score"]                   # same read as the site
     idx = {d.strftime("%Y-%m-%d"): i for i, d in enumerate(C.index)}
     samples = []
     for r in rows:
@@ -568,6 +571,7 @@ def main():
     out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "universe": int(P["C"].shape[1]),
            "basis": "companies", "restated": RESTATED, "classes": counts, "freshRule": "intraday high/low, full window of history",
            **meta, "rows": rows, "lists": lists}
+    BR.enrich(out)                                   # the ONE breadth read (score / word / % fields) every page uses
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
     stocks = latest_stocks(P, traded_all, fresh, ind, comp, n500)
