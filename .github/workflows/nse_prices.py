@@ -8,9 +8,12 @@ Files (cached in .cache/bhav/, restored between runs by actions/cache, so a norm
   CM bhavcopy  https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_YYYYMMDD_F_0000.csv.zip
   index closes https://nsearchives.nseindia.com/content/indices/ind_close_all_DDMMYYYY.csv
 
-Adjustment: on an ex-date NSE publishes the previous close already adjusted for the split / bonus / rights. So for each
-security (keyed by ISIN, which survives symbol renames) factor = NSE's previous close / our last close; every earlier
-price is multiplied by the product of later factors and volume divided by it. No guessing from price jumps.
+Adjustment: bhavcopy prices are raw (its "previous close" is NOT adjusted on a bonus / split ex-date — checked on
+TECHM's 1:1 bonus, 30 Nov 2026). Splits, bonuses and consolidations come from NSE's corporate-actions list
+(api/corporates-corporateActions, cached in .cache/bhav/ca.json): bonus a:b -> b / (a + b); face-value split from
+Rs X to Rs Y -> Y / X. A factor is applied only if the ex-date price jump confirms it (so nothing is adjusted twice).
+Every earlier price is multiplied by the product of later factors and volume divided by it. Securities are keyed by
+ISIN, so a renamed symbol keeps its history. Any leftover >35% jump is still cut by fetch_breadth's integrity check.
 Series kept: EQ, BE, BZ (main board) and SM, ST (SME); one row per security per day, in that order of preference.
 """
 import gzip
@@ -91,6 +94,77 @@ def _day(d):
     return p
 
 
+def _warm():
+    for u in ("https://www.nseindia.com", "https://www.nseindia.com/companies-listing/corporate-filings-actions"):
+        try:
+            _S.get(u, timeout=15)
+        except Exception as e:
+            print("warm-up", e, file=sys.stderr)
+
+
+def parse_factor(subject):
+    """Price factor for one corporate action text, or None (dividends, rights, etc. are not adjusted)."""
+    import re
+    t = (subject or "").lower()
+    m = re.search(r"bonus[^0-9]*(\d+)\s*:\s*(\d+)", t)
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        return b / (a + b) if a > 0 and b > 0 else None
+    if re.search(r"split|sub-?division|consolidat", t):
+        m = re.search(r"(?:rs|re|inr)\.?\s*([\d.]+)\s*/?-?.*?to\s*(?:rs|re|inr)?\.?\s*([\d.]+)", t)
+        if m:
+            x, y = float(m.group(1)), float(m.group(2))
+            return y / x if x > 0 and y > 0 and y != x else None
+    return None
+
+
+def corporate_actions(days_back=760):
+    """[(symbol, exDate, factor, subject)] for splits / bonuses / consolidations over ~2 years (cached; last 60 days refreshed)."""
+    import json
+    os.makedirs(CACHE, exist_ok=True)
+    p = os.path.join(CACHE, "ca.json")
+    try:
+        C = json.load(open(p))
+    except Exception:
+        C = {"from": None, "rows": {}}
+    today = date.today()
+    start = today - timedelta(days=days_back)
+    have_from = date.fromisoformat(C["from"]) if C.get("from") else None
+    spans, d = [], (start if not have_from or have_from > start else today - timedelta(days=60))
+    while d <= today + timedelta(days=7):
+        e = min(d + timedelta(days=89), today + timedelta(days=7))
+        spans.append((d, e)); d = e + timedelta(days=1)
+    _warm()
+    ok = 0
+    for a, b in spans:
+        try:
+            r = _S.get(f"https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date={a:%d-%m-%Y}&to_date={b:%d-%m-%Y}", timeout=30)
+            j = r.json() if r.status_code == 200 else None
+        except Exception as e:
+            print("corporate actions", a, e, file=sys.stderr); j = None
+        if not isinstance(j, list):
+            continue
+        ok += 1
+        for x in j:
+            sym, ex, sub = x.get("symbol"), x.get("exDate"), x.get("subject") or ""
+            f = parse_factor(sub)
+            if sym and ex and ex != "-" and f:
+                C["rows"][f"{sym}|{ex}"] = [sym, ex, f, sub[:90]]
+        time.sleep(0.5)
+    if ok == len(spans):
+        C["from"] = min(start, have_from or start).isoformat()
+    with open(p, "w") as fh:
+        json.dump(C, fh)
+    out = []
+    for sym, ex, f, sub in C["rows"].values():
+        try:
+            out.append((sym, pd.Timestamp(datetime.strptime(ex, "%d-%b-%Y")), f, sub))
+        except Exception:
+            pass
+    print(f"corporate actions: {len(out)} splits / bonuses ({ok}/{len(spans)} NSE requests ok)", flush=True)
+    return out
+
+
 def trading_days(n=SESSIONS, end=None):
     """The last n NSE trading days with a bhavcopy, newest last (downloads what the cache lacks)."""
     d, out, misses = end or date.today(), [], 0
@@ -133,9 +207,32 @@ def build_panel(symbols, n=SESSIONS):
     piv = {k: A.pivot(index="d", columns="isin", values=k).sort_index() for k in ("o", "h", "l", "c", "pc", "v")}
     C = piv["c"]
     prev = C.ffill().shift(1)                                    # our last close before each day
+    # 1) NSE's own previous close, where it differs (rare: capital reductions etc.)
     f = piv["pc"] / prev
     f = f.where(C.notna() & prev.notna() & ((f - 1).abs() > ADJ_TOL) & (f > 0.02) & (f < 50))
+    # 2) splits / bonuses from NSE's corporate-actions list, applied only when the ex-date jump confirms them
+    sym2isin = {v: k for k, v in keep.items()}
+    applied, skipped = 0, 0
+    try:
+        acts = corporate_actions()
+    except Exception as e:
+        print("corporate actions unavailable:", repr(e), file=sys.stderr); acts = []
+    for sym, ex, fac, sub in acts:
+        isin = sym2isin.get(sym)
+        if isin is None or isin not in C.columns:
+            continue
+        pos = C.index.searchsorted(ex)
+        if pos >= len(C.index) or pos == 0:
+            continue
+        d = C.index[pos]                                         # ex-date, or the next session the stock traded
+        raw = C.at[d, isin] / prev.at[d, isin] if pd.notna(C.at[d, isin]) and pd.notna(prev.at[d, isin]) else None
+        if raw is None or not (fac * 0.6 <= raw <= fac * 1.6):
+            skipped += 1
+            continue
+        f.at[d, isin] = fac
+        applied += 1
     events = int(f.notna().sum().sum())
+    print(f"corporate actions applied {applied}, not confirmed by the price {skipped}", flush=True)
     F = f.fillna(1.0)
     M = F.iloc[::-1].cumprod().iloc[::-1].shift(-1).fillna(1.0)   # product of the factors strictly after each day
     out = {}
