@@ -325,6 +325,12 @@
     table.tbt tr.tbd dd { overflow-wrap: anywhere; } table.tbt tr.tbd dl { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); }
   }
   @media (max-width: 380px) { .brand .lmark { width: 34px; height: 34px; } .bword > span { font-size: 17px; } .memb { padding: 10px 9px; font-size: 13px; } .topact { gap: 6px; } .topin { gap: 8px; } }
+  .mmnow { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 10px; font-size: 14px; } .mmnow b { font-size: 18px; }
+  .mmlab { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); white-space: nowrap; }
+  .mmlab.g { color: var(--accent); border-color: var(--accent); } .mmlab.r { color: var(--clay); border-color: var(--clay); }
+  .mmflags { margin: 0 0 10px 18px; padding: 0; } table.mmt td.w { color: var(--gold); font-weight: 600; }
+  table.mmt td.g { color: var(--accent); font-weight: 600; } table.mmt td.r { color: var(--clay); font-weight: 600; }
+  table.mmt th:first-child, table.mmt td:first-child { position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; }
   .slnote { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
   /* drill-downs land below the sticky step bar */
   .panel, .grp, .scan, section.card, table.st2 tr, .irow, [id^="read-"] { scroll-margin-top: calc(var(--navh, 64px) + 14px); }
@@ -407,6 +413,26 @@
     <p class="small" id="pulseNote"><span class="sk l" style="width:40%"></span></p>
     <div class="tiles" id="tiles"><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span></div>
     <p class="uni" id="uniPulse">the 2,932 NSE-listed companies that traded on 30 Dec 2026 — ETFs, index funds, REITs and InvITs left out. “% above the 50-day” counts the 2,917 with 50 sessions of history. <a href="/methodology/#universes">All counts →</a></p>
+  </section>
+
+  <section class="card" id="mm">
+    <h3>Market Monitor — situational awareness</h3>
+    <p class="small">Pradeep Bonde's (Stockbee) Market Monitor, built from his published scans on our NSE data. It answers one question before any setup: are breakouts likely to work today? Universe: companies with ₹2 Cr+ average daily turnover (his $250k filter).</p>
+    <div class="mmnow" id="mmNow"><span class="sk l" style="width:60%"></span></div>
+    <ul class="small mmflags" id="mmFlags"></ul>
+    <div class="twrap"><table class="bt mmt" id="mmT"></table></div>
+    <button type="button" class="more" id="mmMore">Show more days</button>
+    <details class="fold" style="margin-top:8px"><summary>How each column is counted and read</summary>
+      <ul class="small">
+        <li><b>Up / down 4%</b>: close at least 4% above / below yesterday's on higher volume than yesterday. Buying or selling pressure: up to 300 normal, 300–500 high, 500–1,000 very high, 1,000+ extreme (US counts, scaled below). Most major trend turns start with an extreme up day; an extreme down day after 5–10 days of selling is short-term bullish.</li>
+        <li><b>5- and 10-day ratio</b>: up-4% days ÷ down-4% days over 5 / 10 sessions. Above 2 = bullish breadth thrust, a time to trade long breakouts; below 0.5 = bearish. A 10-day ratio above 2 after a bearish phase is the classic turn signal.</li>
+        <li><b>Up / down 25% in a quarter</b> (primary trend): close at least 25% above the lowest close of 65 sessions / below the highest. Up above down = bullish phase. Up below 200 = seller capitulation (a bottoming zone); down below 200 = extreme bullishness (a topping zone; tops can lag 2–6 weeks).</li>
+        <li><b>Up / down 25% and 50% in a month</b>: close vs the close 20 sessions ago (price then ₹20+). Up 50% above 20 = froth, correction risk; down 50% above 20 = reflex rallies likely.</li>
+        <li><b>Up / down 13% in 34 days</b>: close vs the lowest / highest close of 34 sessions; a faster, noisier version of the quarter columns (no thresholds).</li>
+        <li><b>Above 40-day</b>: share of the same companies above their 40-day average (T2108-style). Below 10 = the same kind of extreme as up-25%-in-a-quarter below 200.</li>
+      </ul>
+      <p class="small" id="mmScale"></p>
+    </details>
   </section>
 
   <div class="grid two">
@@ -592,6 +618,6 @@
 </footer>
 <div id="tip" role="tooltip" hidden></div>
 <script id="glossData" type="application/json">{"breadth score": ["Breadth score (0–100)", "Companies only. Half from the share above their 50-day average, half from fresh 1-month highs ÷ (highs + lows). 60+ = Strong, 40 or less = Weak, in between = Mixed. The 40 / 60 cut-offs are not yet validated (see the methodology page)."], "RS": ["RS rating (1–99)", "Relative strength: each liquid company's 12-month return ranked against all others, the latest 3 months counting double. 99 = it beat 99% of them."], "Monthly thrust": ["Monthly thrust", "Companies up 25%+ in the last 20 sessions minus companies down 25%+, as a % of companies that traded (raw counts alongside). Strongly positive = momentum is broad."], "Up / down 4.5%": ["Up / down 4.5%", "Share (and number) of companies that rose / fell 4.5% or more in a single day — a quick read of buying versus selling pressure."], "IB": ["IB · inside bar", "Today's high is below yesterday's high and today's low is above yesterday's low: a pause that often comes before a move. Trigger = the prior bar's high."], "IB2": ["IB2 · two inside bars", "Two inside bars in a row — an even tighter pause. Trigger = the prior bar's high, stop = its low."], "Purple dot": ["Purple dot", "A green candle up 5%+ on volume at least 2× its 50-day average, closing in the top half of its range and above the high of the previous 20 sessions (a base no deeper than 25%), with close > 21 EMA > 50 EMA. On member-app charts the dot marks any big up day on heavy volume; the scanner adds the base and trend conditions."], "Watch": ["Watch · score", "Strong-start watchlist score, 0–100 (house rules from marked Manas Arora entries): 3-day range vs ADR, volume dry-up, distance to the 21 EMA, inside / small candle, distance from the high, past strong starts."], "Smart Money": ["Smart Money (CHoCH + gap)", "CHoCH = change of character: after a downtrend, price breaks above its last swing high. The plan is to buy a pullback into the gap (fair value gap) or order block that move left behind."], "VCP": ["VCP · volatility contraction pattern", "Mark Minervini: in a Stage-2 uptrend, each pullback inside the base is smaller than the one before and volume dries up — then price breaks the pivot."], "Qullamaggie": ["Qullamaggie-style base", "Our reading of Kristjan Kullamägi's setup: a 30%+ prior move, ADR 4%+, above a rising 20-day and the 50-day, then a 10–40 session base no deeper than 25% with higher lows near its high. Trigger = base high; stop = entry-day low."], "Manas": ["Manas-style momentum (house rules)", "Our reading of Manas Arora's momentum setups: A = breakout from a tight base, B = pullback to the 10 / 21-day EMA, C = reversal after a 20% fall. The strong-start watchlist and entries come from 33 of his marked entries."], "Episodic pivot": ["Episodic pivot (EP)", "Pradeep Bonde (Stockbee): a neglected stock jumps on a surprise — earnings, news — with the biggest volume in months. Delayed EP (DEP) = it rests above the EP-day low, then breaks out later."], "Kell": ["First base after the turn", "Oliver Kell's cycle: a beaten-down stock turns up through its 9 / 21 / 50-day EMAs and forms its first or second base."], "CAN SLIM": ["CAN SLIM", "William O'Neil: strong current and annual earnings growth, a new high, leadership and institutional demand — near a buy point (pivot)."], "Bottom finder": ["Bottom finder", "A stock that fell in steps (bases) reaches its 4th base, or has a selling climax — the sharpest fall on the highest volume. Trigger = the base high, stop = its low."], "Undercut": ["Undercut & rally", "Price dips below a support level, then reclaims it — trapping late sellers."], "RVOL": ["Relative volume (RVOL)", "Today's volume ÷ its 50-day average. 2× or more = unusual interest."], "Flag": ["Flag", "A short, tight drift sideways or down after a sharp rise (the pole). Trigger = the flag's high."], "Tight": ["Tight near highs", "The last few days trade in a narrow range just under the high — the breakout is anticipated before it happens."], "Trigger": ["Trigger", "The price at which a setup would be confirmed — the pivot plus a 0.1% buffer. A setup counts as triggered only when a session CLOSES at or above it. It is not a recommendation to buy."], "Risk": ["Risk", "Distance from the trigger down to the scanner's own structural stop (flag low, base low, EP-day low …), in %. Setups above 8% or above 1× the stock's ADR are 'study only'."], "India": ["India momentum", "High-momentum Indian stocks trading close to their highs in a tight range."], "Bases": ["Bases (cup / flat)", "Classic consolidation shapes near the pivot: a rounded cup or a flat base."], "ADR": ["ADR · average daily range", "The average of (high ÷ low − 1) over the last 20 sessions, in %. A stop wider than 1× ADR is usually too wide for a swing entry."]}</script>
-<script src="/market.js?v=13" defer></script>
+<script src="/market.js?v=14" defer></script>
 </body>
 </html>
