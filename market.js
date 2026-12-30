@@ -260,38 +260,36 @@ function renderPulse(R) {
   if (t.ix != null && t.ix50 != null) tile("Nifty 500", nIN(Math.round(t.ix)), `${t.ix > t.ix50 ? "above" : "below"} 50-day${t.ix200 != null ? ` · ${t.ix > t.ix200 ? "above" : "below"} 200-day` : ""}${t.dd != null ? ` · ${t.dd} dist. days` : ""}`, t.ix > t.ix50 ? "up" : "down");
 }
 
-/* ── Market Monitor (Stockbee-style situational awareness) ── */
+/* ── Market Monitor (Stockbee, Pradeep Bonde — situational awareness) ── */
 let mmShown = 20;
-const MM_GOOD = ["Thrust day", "Breakouts favoured", "Overbought"], MM_BAD = ["Washout day", "Breakouts failing", "Oversold"];
+const lvlCls = l => l === "extreme" || l === "very high" ? " r" : l === "high" ? " w" : "";
 function renderMM(R) {
   const T = $("mmT"); if (!T) return;
-  const rs = R.filter(r => r.mm); if (!rs.length) { $("mmNow").textContent = "The Market Monitor appears after the next nightly run."; $("mmMore").hidden = true; return; }
-  const t = rs[0].mm, lc = l => MM_GOOD.includes(l) ? " g" : MM_BAD.includes(l) ? " r" : "";
-  const now = $("mmNow"); now.innerHTML = "";
-  const item = (lab, val, cls) => { const s = el("span"); s.append(`${lab} `, el("b", cls || null, val)); now.append(s); };
-  const lab = el("span", "mmlab" + lc(t.lab), t.lab); now.append(lab);
-  item("Up 4%:", nIN(t.up4)); item("Down 4%:", nIN(t.dn4));
-  item("5-day ratio:", t.r5 ?? "—", t.r5 >= 2 ? "up" : t.r5 != null && t.r5 <= 0.5 ? "down" : ""); item("10-day:", t.r10 ?? "—");
-  item("Above 40-day:", t.t40 != null ? `${t.t40}%` : "—", t.t40 != null && t.t40 <= 20 ? "down" : t.t40 >= 75 ? "up" : "");
-  const cols = [["Date", r => fmtS(r.d)], ["Read", null], ["Up 4%", m => m.up4, "u"], ["Down 4%", m => m.dn4, "d"], ["5-day ratio", m => m.r5 ?? "—", "r"], ["10-day ratio", m => m.r10 ?? "—", "r"],
-    ["Up 25% qtr", m => m.up25q, "u"], ["Down 25% qtr", m => m.dn25q, "d"], ["Up 25% month", m => m.up25m, "u"], ["Down 25% month", m => m.dn25m, "d"],
-    ["Up 50% month", m => m.up50m, "u"], ["Down 50% month", m => m.dn50m, "d"], ["Up 13% 34d", m => m.up13, "u"], ["Down 13% 34d", m => m.dn13, "d"],
-    ["Above 40-day", m => m.t40 != null ? `${m.t40}%` : "—", "t"], ["Stocks", m => nIN(m.n)]];
+  const rs = R.filter(r => r.mm && r.mm.read); if (!rs.length) { $("mmNow").textContent = "The Market Monitor appears after the next nightly run."; $("mmMore").hidden = true; return; }
+  const m = rs[0].mm, rd = m.read, now = $("mmNow"); now.innerHTML = "";
+  const chip = (txt, cls) => now.append(el("span", "mmlab" + (cls || ""), txt));
+  chip(`Primary trend: ${rd.trend}`, rd.trend === "bullish" ? " g" : " r");
+  chip(`10-day ratio ${m.r10 ?? "—"}: ${rd.r10s || "—"}`, rd.r10s === "bullish thrust" ? " g" : rd.r10s === "bearish" ? " r" : "");
+  chip(`5-day ratio ${m.r5 ?? "—"}: ${rd.r5s || "—"}`, rd.r5s === "bullish thrust" ? " g" : rd.r5s === "bearish" ? " r" : "");
+  chip(`Buying ${m.up4}: ${rd.buy}`, rd.buy === "normal" ? "" : " g");
+  chip(`Selling ${m.dn4}: ${rd.sell}`, rd.sell === "normal" ? "" : " r");
+  const fl = $("mmFlags"); fl.innerHTML = "";
+  (rd.flags.length ? rd.flags : ["No breadth extreme today."]).forEach(f => fl.append(el("li", null, f)));
+  const k = rd.scale, th = n => Math.round(n * k);
+  $("mmScale").textContent = `Stockbee's thresholds are counts on a US universe of about 6,000 stocks; on our ${nIN(m.n)} liquid companies they scale to: 4% days ${th(300)} high, ${th(500)} very high, ${th(1000)} extreme; 25%-in-a-quarter extreme below ${th(200)}; 50%-in-a-month extreme above ${th(20)}.`;
+  const cols = ["Date", "Up 4%", "Down 4%", "5-day ratio", "10-day ratio", "Up 25% qtr", "Down 25% qtr", "Up 25% month", "Down 25% month", "Up 50% month", "Down 50% month", "Up 13% 34d", "Down 13% 34d", "Above 40-day", "Universe"];
   T.innerHTML = "";
-  const h = T.createTHead().insertRow(); cols.forEach(([n]) => { const th = el("th", null, n); th.scope = "col"; h.append(th); });
+  const h = T.createTHead().insertRow(); cols.forEach(n => { const th_ = el("th", null, n); th_.scope = "col"; h.append(th_); });
   const b = T.createTBody();
   rs.slice(0, mmShown).forEach(r => {
-    const m = r.mm, tr = b.insertRow();
-    cols.forEach(([n, f, k]) => {
-      const c = tr.insertCell();
-      if (n === "Date") { c.textContent = fmtS(r.d); return; }
-      if (n === "Read") { c.append(el("span", "mmlab" + lc(m.lab), m.lab)); return; }
-      c.textContent = f(m);
-      if (k === "r") { const v = n.startsWith("5") ? m.r5 : m.r10; if (v != null) c.className = v >= 2 ? "g" : v <= 0.5 ? "r" : ""; }
-      if (k === "t" && m.t40 != null) c.className = m.t40 <= 20 ? "r" : m.t40 >= 75 ? "g" : "";
-      if (k === "u" && n === "Up 4%" && m.n && m.up4 / m.n * 100 >= 8) c.className = "g";
-      if (k === "d" && n === "Down 4%" && m.n && m.dn4 / m.n * 100 >= 8) c.className = "r";
-    });
+    const x = r.mm, q = x.read, tr = b.insertRow();
+    const td = (v, cls) => { const c = tr.insertCell(); c.textContent = v ?? "—"; if (cls) c.className = cls.trim(); return c; };
+    td(fmtS(r.d));
+    td(x.up4, lvlCls(q.buy).replace("r", "g")); td(x.dn4, lvlCls(q.sell));
+    td(x.r5, q.r5s === "bullish thrust" ? "g" : q.r5s === "bearish" ? "r" : ""); td(x.r10, q.r10s === "bullish thrust" ? "g" : q.r10s === "bearish" ? "r" : "");
+    td(x.up25q, x.up25q > x.dn25q ? "g" : ""); td(x.dn25q, x.dn25q > x.up25q ? "r" : "");
+    td(x.up25m); td(x.dn25m); td(x.up50m); td(x.dn50m); td(x.up13); td(x.dn13);
+    td(x.t40 != null ? `${x.t40}%` : "—", x.t40 != null && x.t40 < 10 ? "r" : ""); td(nIN(x.n));
   });
   $("mmMore").hidden = mmShown >= rs.length;
 }

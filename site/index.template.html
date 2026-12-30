@@ -328,6 +328,7 @@
   .mmnow { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 10px; font-size: 14px; } .mmnow b { font-size: 18px; }
   .mmlab { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); white-space: nowrap; }
   .mmlab.g { color: var(--accent); border-color: var(--accent); } .mmlab.r { color: var(--clay); border-color: var(--clay); }
+  .mmflags { margin: 0 0 10px 18px; padding: 0; } table.mmt td.w { color: var(--gold); font-weight: 600; }
   table.mmt td.g { color: var(--accent); font-weight: 600; } table.mmt td.r { color: var(--clay); font-weight: 600; }
   table.mmt th:first-child, table.mmt td:first-child { position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; }
   .slnote { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
@@ -416,11 +417,22 @@
 
   <section class="card" id="mm">
     <h3>Market Monitor — situational awareness</h3>
-    <p class="small">Stockbee-style daily breadth on liquid companies (₹1 Cr+ average daily turnover): stocks up / down 4%+ on higher volume, the 5- and 10-day ratio of those, stocks up / down 25%+ in a quarter and in a month, 50%+ in a month, 13%+ in 34 days, and the share above the 40-day average. It tells you how aggressive to be, before you look at any setup.</p>
+    <p class="small">Pradeep Bonde's (Stockbee) Market Monitor, built from his published scans on our NSE data. It answers one question before any setup: are breakouts likely to work today? Universe: companies with ₹2 Cr+ average daily turnover (his $250k filter).</p>
     <div class="mmnow" id="mmNow"><span class="sk l" style="width:60%"></span></div>
+    <ul class="small mmflags" id="mmFlags"></ul>
     <div class="twrap"><table class="bt mmt" id="mmT"></table></div>
     <button type="button" class="more" id="mmMore">Show more days</button>
-    <p class="small" id="mmKey" style="margin-top:8px">How to read it: a 5-day ratio of 2+ = breakouts tend to work; 0.5 or less = they tend to fail. A very heavy down-4% day or under 20% above the 40-day = a washed-out market where bottoms form; a big up-4% day after that (a thrust) often starts the next leg. Labels use fixed starting thresholds and are not validated on NSE data.</p>
+    <details class="fold" style="margin-top:8px"><summary>How each column is counted and read</summary>
+      <ul class="small">
+        <li><b>Up / down 4%</b>: close at least 4% above / below yesterday's on higher volume than yesterday. Buying or selling pressure: up to 300 normal, 300–500 high, 500–1,000 very high, 1,000+ extreme (US counts, scaled below). Most major trend turns start with an extreme up day; an extreme down day after 5–10 days of selling is short-term bullish.</li>
+        <li><b>5- and 10-day ratio</b>: up-4% days ÷ down-4% days over 5 / 10 sessions. Above 2 = bullish breadth thrust, a time to trade long breakouts; below 0.5 = bearish. A 10-day ratio above 2 after a bearish phase is the classic turn signal.</li>
+        <li><b>Up / down 25% in a quarter</b> (primary trend): close at least 25% above the lowest close of 65 sessions / below the highest. Up above down = bullish phase. Up below 200 = seller capitulation (a bottoming zone); down below 200 = extreme bullishness (a topping zone; tops can lag 2–6 weeks).</li>
+        <li><b>Up / down 25% and 50% in a month</b>: close vs the close 20 sessions ago (price then ₹20+). Up 50% above 20 = froth, correction risk; down 50% above 20 = reflex rallies likely.</li>
+        <li><b>Up / down 13% in 34 days</b>: close vs the lowest / highest close of 34 sessions; a faster, noisier version of the quarter columns (no thresholds).</li>
+        <li><b>Above 40-day</b>: share of the same companies above their 40-day average (T2108-style). Below 10 = the same kind of extreme as up-25%-in-a-quarter below 200.</li>
+      </ul>
+      <p class="small" id="mmScale"></p>
+    </details>
   </section>
 
   <div class="grid two">

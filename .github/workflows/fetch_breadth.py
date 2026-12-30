@@ -59,15 +59,20 @@ CFG = {
     "adr_days": 20,
     "rvol_days": 50,
     "grade_horizons": [5, 10, 20],
-    # Stockbee-style Market Monitor ("situational awareness"); universe = liquid companies (20-day turnover >= liquid_turnover_cr)
-    "mm": {"move_pct": 4.0, "vol_up": True,                  # up / down 4%+ on higher volume than the day before
-           "ratio_days": [5, 10],
-           "q_days": 65, "m_days": 20, "s_days": 34,          # quarter / month / 34-day windows (lowest / highest close)
-           "q_pct": 25, "m_pct": 25, "m50_pct": 50, "s_pct": 13,
-           "t_days": 40,                                      # % above the 40-day average (T2108-style)
-           # day labels — starting points, NOT validated on NSE data
-           "thrust_pct": 8.0, "washout_pct": 8.0,             # up-4% / down-4% count as % of the universe
-           "ratio_good": 2.0, "ratio_bad": 0.5, "t_low": 20, "t_high": 75},
+    # Stockbee Market Monitor ("situational awareness"), per Pradeep Bonde's published scans (stockbee.blogspot.com,
+    # "How to use market breadth to avoid market corrections" 2011 and "Market Monitor Scans" 2018). US $ filters mapped to NSE:
+    #   4% scans: V > V1 (and V >= 100k shares)          -> V > V1, liquid companies (below)
+    #   25% quarter / 34-13: AVGC20 * AVGV20 >= $250,000 -> 20-day average turnover >= Rs 2 Cr (about $250k)
+    #   25% / 50% month: C20 >= $5 (a penny-stock filter) -> close 20 sessions ago >= Rs 20 (the site's own penny filter)
+    "mm": {"move_pct": 4.0, "liq_cr": 2.0, "price20_min": 20.0, "ratio_days": [5, 10],
+           "q_days": 65, "q_pct": 25, "m_days": 20, "m_pct": 25, "m50_pct": 50, "s_days": 34, "s_pct": 13, "t_days": 40,
+           # Stockbee's thresholds are counts on a US universe of roughly 6,000 common stocks; they are scaled by universe
+           # size here (our adaptation, stated on the site): count / 6000 x our universe
+           "us_universe": 6000, "pressure": [300, 500, 1000],      # up / down 4%: normal < 300 <= high < 500 <= very high < 1000 <= extreme
+           "ratio_bull": 2.0, "ratio_bear": 0.5,                  # 5- / 10-day ratio: > 2 bullish thrust, < 0.5 bearish
+           "q_extreme": 200,                                       # up-25%-quarter < 200: capitulation (bullish zone); down-25%-quarter < 200: extreme bullishness (topping zone)
+           "m50_extreme": 20,                                      # up-50%-month > 20: froth (bearish zone); down-50%-month > 20: reflex-rally zone
+           "t_extreme": 10},                                       # % above 40-day (T2108) < 10: same kind of extreme as up-25%-quarter < 200
 }
 ROOT = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
 DATA = os.path.join(ROOT, "data")
@@ -272,34 +277,46 @@ def compute(P, comp, n500, n500v):
         dist = ((ixc.pct_change() <= -0.002) & (ixv > ixv.shift(1))).astype(int)
         dd25 = dist.rolling(25, min_periods=25).sum()
 
-    # Stockbee-style Market Monitor, on the liquid universe
+    # Stockbee Market Monitor (definitions in CFG["mm"])
     M = CFG["mm"]
-    U = liquid
-    vup = (V > V.shift(1)) if M["vol_up"] else True
-    up4 = (r1 >= M["move_pct"]) & vup & U
-    dn4 = (r1 <= -M["move_pct"]) & vup & U
+    U = traded & (turn20 >= M["liq_cr"])
+    up4 = (r1 >= M["move_pct"]) & (V > V.shift(1)) & U
+    dn4 = (r1 <= -M["move_pct"]) & (V > V.shift(1)) & U
     up4n, dn4n = up4.sum(axis=1), dn4.sum(axis=1)
     rsum = {k: (up4n.rolling(k).sum(), dn4n.rolling(k).sum()) for k in M["ratio_days"]}
-    def lowhigh(nd):
-        return Cf.rolling(nd, min_periods=nd).min(), Cf.rolling(nd, min_periods=nd).max()
-    qlo, qhi = lowhigh(M["q_days"]); mlo, mhi = lowhigh(M["m_days"]); slo, shi = lowhigh(M["s_days"])
+    qlo, qhi = Cf.rolling(M["q_days"], min_periods=M["q_days"]).min(), Cf.rolling(M["q_days"], min_periods=M["q_days"]).max()
+    slo, shi = Cf.rolling(M["s_days"], min_periods=M["s_days"]).min(), Cf.rolling(M["s_days"], min_periods=M["s_days"]).max()
+    c20 = Cf.shift(M["m_days"])
+    U20 = U & (c20 >= M["price20_min"])
+    rm = (C / c20 - 1) * 100
     s40 = Cf.rolling(M["t_days"], min_periods=M["t_days"]).mean()
     mmc = {
-        "up25q": ((C / qlo >= 1 + M["q_pct"] / 100) & U).sum(axis=1), "dn25q": ((C / qhi <= 1 - M["q_pct"] / 100) & U).sum(axis=1),
-        "up25m": ((C / mlo >= 1 + M["m_pct"] / 100) & U).sum(axis=1), "dn25m": ((C / mhi <= 1 - M["m_pct"] / 100) & U).sum(axis=1),
-        "up50m": ((C / mlo >= 1 + M["m50_pct"] / 100) & U).sum(axis=1), "dn50m": ((C / mhi <= 1 - M["m50_pct"] / 100) & U).sum(axis=1),
-        "up13": ((C / slo >= 1 + M["s_pct"] / 100) & U).sum(axis=1), "dn13": ((C / shi <= 1 - M["s_pct"] / 100) & U).sum(axis=1),
+        "up25q": ((C / qlo - 1) * 100 >= M["q_pct"]) & U, "dn25q": ((C / qhi - 1) * 100 <= -M["q_pct"]) & U,
+        "up25m": (rm >= M["m_pct"]) & U20, "dn25m": (rm <= -M["m_pct"]) & U20,
+        "up50m": (rm >= M["m50_pct"]) & U20, "dn50m": (rm <= -M["m50_pct"]) & U20,
+        "up13": ((C / slo - 1) * 100 >= M["s_pct"]) & U, "dn13": ((C / shi - 1) * 100 <= -M["s_pct"]) & U,
     }
+    mmc = {k: v.sum(axis=1) for k, v in mmc.items()}
     t40 = ((C > s40) & U).sum(axis=1) / U.sum(axis=1).clip(lower=1) * 100
 
-    def mm_label(nu, u, d_, r5, t):
-        if nu and u / nu * 100 >= M["thrust_pct"]: return "Thrust day"
-        if nu and d_ / nu * 100 >= M["washout_pct"]: return "Washout day"
-        if t is not None and t <= M["t_low"]: return "Oversold"
-        if t is not None and t >= M["t_high"]: return "Overbought"
-        if r5 is not None and r5 >= M["ratio_good"]: return "Breakouts favoured"
-        if r5 is not None and r5 <= M["ratio_bad"]: return "Breakouts failing"
-        return "Neutral"
+    def mm_read(m):
+        """Stockbee's own rules, thresholds scaled from his ~6,000-stock US universe to ours."""
+        k = m["n"] / M["us_universe"] if m["n"] else 0
+        lvl = lambda x: "extreme" if x >= M["pressure"][2] * k else "very high" if x >= M["pressure"][1] * k else "high" if x >= M["pressure"][0] * k else "normal"
+        out = {"buy": lvl(m["up4"]), "sell": lvl(m["dn4"]),
+               "trend": "bullish" if m["up25q"] > m["dn25q"] else "bearish",
+               "scale": round(k, 3), "flags": []}
+        for r in ("r5", "r10"):
+            v = m.get(r)
+            out[r + "s"] = None if v is None else "bullish thrust" if v > M["ratio_bull"] else "bearish" if v < M["ratio_bear"] else "neutral"
+        if m["up25q"] < M["q_extreme"] * k: out["flags"].append("Up 25% in a quarter below extreme: seller capitulation zone (bullish)")
+        if m["dn25q"] < M["q_extreme"] * k: out["flags"].append("Down 25% in a quarter below extreme: extreme bullishness, topping zone")
+        if m["up50m"] > M["m50_extreme"] * k: out["flags"].append("Up 50% in a month above extreme: froth (bearish zone)")
+        if m["dn50m"] > M["m50_extreme"] * k: out["flags"].append("Down 50% in a month above extreme: reflex-rally zone")
+        if m["t40"] is not None and m["t40"] < M["t_extreme"]: out["flags"].append("Under 10% above the 40-day: extreme oversold")
+        if out["sell"] == "extreme": out["flags"].append("Extreme selling day: after 5-10 days of selling this is short-term bullish")
+        if out["buy"] == "extreme": out["flags"].append("Extreme buying day: most major trend turns start with one")
+        return out
 
     rows, lists = [], {}
     dates = C.index[-CFG["keep_days"]:]
@@ -336,7 +353,7 @@ def compute(P, comp, n500, n500v):
             u_, d_ = rsum[k][0].loc[d], rsum[k][1].loc[d]
             mm[f"r{k}"] = round(float(u_ / d_), 2) if pd.notna(u_) and pd.notna(d_) and d_ > 0 else None
         mm.update({k: int(v.loc[d]) for k, v in mmc.items()})
-        mm["lab"] = mm_label(nu, mm["up4"], mm["dn4"], mm.get("r5"), mm["t40"])
+        mm["read"] = mm_read(mm)
         row["mm"] = mm
         if ixc is not None and pd.notna(ixc.loc[d]):
             row["ix"] = round(float(ixc.loc[d]), 1)
