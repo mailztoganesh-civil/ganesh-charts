@@ -163,7 +163,7 @@ def universe(t, B, S, SC, I, by):
     d = fmt_date(t["d"])
     rows = [
         ("NSE symbol list", nsym, "NSE equity list (main board + SME), ETFs included.", "—"),
-        ("Prices returned — breadth fetch", wd, f"Symbols Yahoo returned prices for in the breadth run ({nd} returned none; listed under data quality).", "Unlisted / suspended / not on Yahoo."),
+        ("Prices returned — breadth fetch", wd, f"Symbols with prices in the breadth run (NSE bhavcopy) ({nd} returned none; listed under data quality).", "Unlisted / suspended / not on Yahoo."),
         ("Prices returned — scan fetch", sc_n - sc_nd, f"Symbols with prices in the evening-scan run ({sc_nd} none) — Step 4 scanners.",
          f"The scans download prices separately, about an hour later, so {abs((sc_n - sc_nd) - wd)} symbols answered one fetch and not the other."),
         ("Classified", sum(cls.values()), " · ".join(f"{k} {n_in(v)}" for k, v in cls.items()) + " (from NSE's own lists).", "Equals the breadth fetch: every symbol with prices gets one class."),

@@ -34,12 +34,12 @@
 
 <h2 id="data">Data and timing</h2>
 <ul>
-  <li><b>Prices:</b> daily open, high, low, close and volume from Yahoo Finance for every symbol in the NSE equity list ({{nUniverse}} symbols, ETFs included).</li>
+  <li><b>Prices:</b> daily open, high, low, close and volume from NSE's official end-of-day bhavcopy files for every symbol in the NSE equity list ({{nUniverse}} symbols, ETFs included); Nifty 500 from NSE's daily index file. Yahoo Finance is only a fallback if NSE's files cannot be fetched.</li>
   <li><b>When:</b> weekdays after the 3:30 pm IST close — breadth and stock data about 4:45 pm IST, the scanners about 5:40 pm IST, with a backup run at 7:10 pm IST. The servers that run these jobs sometimes start late; the date on the page always says which session the numbers are from.</li>
   <li><b>Industries:</b> Yahoo Finance industry classification. Companies without a label ({{noInd}} tonight) are left out of the industry panels.</li>
   <li><b>Earnings:</b> quarterly sales and profit from published results, used by the CAN SLIM and episodic-pivot checks.</li>
   <li><b>Companies vs funds:</b> a symbol counts as a company if it is in NSE's own equity master list (EQUITY_L / SME list); ETFs come from NSE's ETF list, REITs / InvITs from their series. If NSE does not answer, the last good lists are used, and failing that a name-based heuristic. Tonight: {{classCounts}}. Overrides: <code>site/universe_overrides.json</code>.</li>
-  <li><b>Adjustment:</b> Yahoo prices are fetched with <code>auto_adjust</code> — open, high, low and close are adjusted for splits and dividends, volume for splits. A close-to-close jump of more than 35% (NSE price bands are at most 20%) is treated as an unadjusted corporate action: the series before it is dropped, so highs / lows, averages, thrust and RS restart from there ({{caCount}} tonight).</li>
+  <li><b>Adjustment:</b> bhavcopy prices are raw. Splits, bonuses and consolidations come from NSE's corporate-actions list (bonus a:b → factor b ÷ (a + b); face-value split from ₹X to ₹Y → Y ÷ X) and are applied only when the ex-date price jump confirms them; earlier prices are multiplied by the factor and volume divided by it. Dividends are not adjusted. Securities are matched by ISIN, so a renamed symbol keeps its history. Any remaining close-to-close jump over 35% restarts that series (data-quality section).</li>
   <li><b>Earnings timing:</b> the results data carries quarter-end dates, not announcement dates. The nightly scans only use what was published by that evening, so they have no lookahead; any back-test built on this data would, which is why the grading below only grades setups recorded live, night by night.</li>
 </ul>
 
