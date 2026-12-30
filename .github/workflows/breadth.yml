@@ -10,7 +10,8 @@ on:
       - "**/*breadth*.py"
       - ".github/workflows/fetch_universe.py"
   schedule:
-    - cron: "13 11 * * 1-5"     # 16:43 IST (off the hour: fewer GitHub delays)
+    - cron: "13 11 * * 1-5"     # backup only: GitHub has been starting this 6-10 h late; the Cloudflare
+                                #   scheduler (worker/scheduler.js) starts it on time at 19:15 IST
   workflow_dispatch: {}
 
 permissions:
@@ -30,6 +31,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas requests
+      - name: NSE bhavcopy cache (one new file a night instead of two years)
+        uses: actions/cache@v4
+        with:
+          path: .cache/bhav
+          key: bhav-v1-${{ github.run_id }}
+          restore-keys: bhav-v1-
       - name: NSE universe & surveillance lists (optional)
         run: python .github/workflows/fetch_universe.py || echo "fetch_universe failed — breadth falls back to the last lists / heuristic"
       - name: Compute breadth

@@ -39,7 +39,9 @@ import yfinance as yf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # breadth.yml runs a copy from scripts/, so also look in the repo's .github/workflows/
 sys.path.insert(0, os.path.join(os.environ.get("GITHUB_WORKSPACE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), ".github", "workflows"))
-import breadth_read as BR  # noqa: E402
+import breadth_read as BR
+import nse_prices as NP  # noqa: E402  official NSE bhavcopy (primary price source); Yahoo is the fallback
+SOURCE = {"prices": None}  # noqa: E402
 
 # ───────────────────────────── settings (tune here) ─────────────────────────────
 CFG = {
@@ -120,6 +122,15 @@ def load_industries():
 
 # ───────────────────────────── download ─────────────────────────────
 def download(symbols):
+    """NSE bhavcopy first (seconds, official, split/bonus-adjusted via NSE's previous close); Yahoo if that fails."""
+    if os.environ.get("PRICE_SOURCE", "nse") == "nse":
+        try:
+            P = NP.build_panel(symbols)
+            SOURCE["prices"] = "NSE bhavcopy"
+            return P
+        except Exception as e:
+            print("bhavcopy failed, falling back to Yahoo:", repr(e), file=sys.stderr)
+    SOURCE["prices"] = "Yahoo Finance"
     store = {k: {} for k in ("C", "V", "H", "L", "O")}
     fetch_batches(symbols, BATCH, store)
     for rnd, size in enumerate((60, 30, 15)):
@@ -176,6 +187,11 @@ def frames(store):
 
 def load_index(ticker, index):
     """Daily close and volume of an index (^CRSLDX = Nifty 500), aligned to the stock dates."""
+    if SOURCE["prices"] == "NSE bhavcopy" and ticker == "^CRSLDX":
+        c, v = NP.index_series("Nifty 500", index)
+        if c is not None and c.notna().sum() >= 200:
+            return c, v
+        print("NSE index files incomplete, using Yahoo for the index", file=sys.stderr)
     for attempt in range(3):
         try:
             df = yf.download(ticker, period="2y", interval="1d", auto_adjust=True, progress=False)
@@ -571,7 +587,7 @@ def main():
     for v in cls.values():
         counts[v] = counts.get(v, 0) + 1
     out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "universe": int(P["C"].shape[1]),
-           "basis": "companies", "restated": RESTATED, "classes": counts, "freshRule": "intraday high/low, full window of history",
+           "basis": "companies", "priceSource": SOURCE["prices"], "restated": RESTATED, "classes": counts, "freshRule": "intraday high/low, full window of history",
            **meta, "rows": rows, "lists": lists}
     BR.enrich(out)                                   # the ONE breadth read (score / word / % fields) every page uses
     with open(OUT, "w", encoding="utf-8") as f:

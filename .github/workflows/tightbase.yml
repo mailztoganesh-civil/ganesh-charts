@@ -21,6 +21,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas requests
+      - name: NSE bhavcopy cache (one new file a night instead of two years)
+        uses: actions/cache@v4
+        with:
+          path: .cache/bhav
+          key: bhav-v1-${{ github.run_id }}
+          restore-keys: bhav-v1-
       - run: python .github/workflows/tightbase_only.py
       - name: Commit data/tightbase.json
         run: |
