@@ -1,4 +1,4 @@
-// Ganesh Charts — on-time starter for the nightly GitHub jobs (Cloudflare Worker with Cron Triggers).
+// Ganesh Charts — on-time starter for the nightly GitHub jobs (Cloudflare Worker with Cron Triggers, deployed from GitHub).
 // GitHub's own scheduler has been starting these jobs 6-10 hours late; this Worker starts them on time.
 // It does no data work itself: it only asks GitHub to start the workflows.
 //
