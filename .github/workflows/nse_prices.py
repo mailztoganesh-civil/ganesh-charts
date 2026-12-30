@@ -73,7 +73,7 @@ def _day(d):
         return None
     raw = _get(f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{key}_F_0000.csv.zip")
     if raw is None:
-        if d < date.today() - timedelta(days=4):          # old and missing = a holiday; remember it
+        if d < date.today() - timedelta(days=4):          # old and missing = a holiday / weekend; remember it
             with open(_missing_path(), "a") as f:
                 f.write(key + "\n")
         return None
@@ -95,15 +95,16 @@ def trading_days(n=SESSIONS, end=None):
     """The last n NSE trading days with a bhavcopy, newest last (downloads what the cache lacks)."""
     d, out, misses = end or date.today(), [], 0
     t0, fetched = time.time(), 0
-    while len(out) < n and misses < 30:
-        if d.weekday() < 5:
-            had = os.path.exists(os.path.join(CACHE, f"{d:%Y%m%d}.csv.gz"))
-            p = _day(d)
-            fetched += (not had and p is not None)
-            if p:
-                out.append((d, p)); misses = 0
-            else:
-                misses += 1
+    while len(out) < n and misses < 45:
+        # every calendar day: NSE holds special weekend sessions (Budget-day Saturdays, Diwali Muhurat trading);
+        # skipping them would make the next day's previous close look like a split
+        had = os.path.exists(os.path.join(CACHE, f"{d:%Y%m%d}.csv.gz"))
+        p = _day(d)
+        fetched += (not had and p is not None)
+        if p:
+            out.append((d, p)); misses = 0
+        else:
+            misses += 1
         d -= timedelta(days=1)
     print(f"bhavcopy: {len(out)} sessions {out[-1][0] if out else '-'}..{out[0][0] if out else '-'}, {fetched} downloaded in {time.time() - t0:.0f}s", flush=True)
     return out[::-1]
