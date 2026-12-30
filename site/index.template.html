@@ -325,6 +325,11 @@
     table.tbt tr.tbd dd { overflow-wrap: anywhere; } table.tbt tr.tbd dl { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); }
   }
   @media (max-width: 380px) { .brand .lmark { width: 34px; height: 34px; } .bword > span { font-size: 17px; } .memb { padding: 10px 9px; font-size: 13px; } .topact { gap: 6px; } .topin { gap: 8px; } }
+  .mmnow { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 10px; font-size: 14px; } .mmnow b { font-size: 18px; }
+  .mmlab { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); white-space: nowrap; }
+  .mmlab.g { color: var(--accent); border-color: var(--accent); } .mmlab.r { color: var(--clay); border-color: var(--clay); }
+  table.mmt td.g { color: var(--accent); font-weight: 600; } table.mmt td.r { color: var(--clay); font-weight: 600; }
+  table.mmt th:first-child, table.mmt td:first-child { position: sticky; left: 0; background: var(--card, var(--bg)); z-index: 1; }
   .slnote { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
   /* drill-downs land below the sticky step bar */
   .panel, .grp, .scan, section.card, table.st2 tr, .irow, [id^="read-"] { scroll-margin-top: calc(var(--navh, 64px) + 14px); }
@@ -407,6 +412,15 @@
     <p class="small" id="pulseNote"><span class="sk l" style="width:40%"></span></p>
     <div class="tiles" id="tiles"><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span><span class="sk t"></span></div>
     <p class="uni" id="uniPulse">{{uniPulse}}</p>
+  </section>
+
+  <section class="card" id="mm">
+    <h3>Market Monitor — situational awareness</h3>
+    <p class="small">Stockbee-style daily breadth on liquid companies (₹1 Cr+ average daily turnover): stocks up / down 4%+ on higher volume, the 5- and 10-day ratio of those, stocks up / down 25%+ in a quarter and in a month, 50%+ in a month, 13%+ in 34 days, and the share above the 40-day average. It tells you how aggressive to be, before you look at any setup.</p>
+    <div class="mmnow" id="mmNow"><span class="sk l" style="width:60%"></span></div>
+    <div class="twrap"><table class="bt mmt" id="mmT"></table></div>
+    <button type="button" class="more" id="mmMore">Show more days</button>
+    <p class="small" id="mmKey" style="margin-top:8px">How to read it: a 5-day ratio of 2+ = breakouts tend to work; 0.5 or less = they tend to fail. A very heavy down-4% day or under 20% above the 40-day = a washed-out market where bottoms form; a big up-4% day after that (a thrust) often starts the next leg. Labels use fixed starting thresholds and are not validated on NSE data.</p>
   </section>
 
   <div class="grid two">

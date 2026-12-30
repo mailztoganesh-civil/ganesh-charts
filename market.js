@@ -133,7 +133,7 @@ function readOf(r) { return { p50: r.p50, score: r.score, word: r.word || "—" 
 function renderAll() {
   const R = rows();
   if (!R.length) return;
-  renderHero(R); renderPulse(R); renderTable(); renderArchive(R); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderShortlist(); renderScans();
+  renderHero(R); renderPulse(R); renderMM(R); renderTable(); renderArchive(R); renderHl(R); renderHeat(R); renderInd(); renderTurn(); renderRsUp(); renderMom(); renderRs(); renderShortlist(); renderScans();
   renderSteps(R); renderUniverse(R);
 }
 
@@ -146,7 +146,7 @@ function renderUniverse(R) {
 /* ── the 4-step read: Market → Sectors → Stocks → Setups ── */
 const V = {};
 const TABS = ["market", "sectors", "stocks", "setups"];
-const TAB_OF = { shortlist: "setups", newrs: "stocks", pulse: "market", table: "market", hl: "market", heat60: "market", archive: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
+const TAB_OF = { mm: "market", shortlist: "setups", newrs: "stocks", pulse: "market", table: "market", hl: "market", heat60: "market", archive: "market", ind: "sectors", turn: "sectors", rs: "stocks", rsu: "stocks", mom: "stocks", scans: "setups" };
 const TITLES = { market: "Step 1 · Market breadth tonight — Ganesh Charts", sectors: "Step 2 · Leading and turnaround industries — Ganesh Charts", stocks: "Step 3 · Relative-strength leaders — Ganesh Charts", setups: "Step 4 · Tonight's breakout setups — Ganesh Charts" };
 function setHtml(id, h) { const e = $(id); if (e) e.innerHTML = h; }
 function setText(id, t) { const e = $(id); if (e) e.textContent = t; }
@@ -259,6 +259,43 @@ function renderPulse(R) {
   if (t.nL != null && t.scoreL != null) { const lp = t.p50L, ls = t.scoreL; tile("Liquid breadth", `${ls}/100`, `₹1 Cr+ turnover · ${nIN(t.nL)} companies · ${lp}% > 50-day`, ls >= 60 ? "up" : ls <= 40 ? "down" : "", "breadth score"); }
   if (t.ix != null && t.ix50 != null) tile("Nifty 500", nIN(Math.round(t.ix)), `${t.ix > t.ix50 ? "above" : "below"} 50-day${t.ix200 != null ? ` · ${t.ix > t.ix200 ? "above" : "below"} 200-day` : ""}${t.dd != null ? ` · ${t.dd} dist. days` : ""}`, t.ix > t.ix50 ? "up" : "down");
 }
+
+/* ── Market Monitor (Stockbee-style situational awareness) ── */
+let mmShown = 20;
+const MM_GOOD = ["Thrust day", "Breakouts favoured", "Overbought"], MM_BAD = ["Washout day", "Breakouts failing", "Oversold"];
+function renderMM(R) {
+  const T = $("mmT"); if (!T) return;
+  const rs = R.filter(r => r.mm); if (!rs.length) { $("mmNow").textContent = "The Market Monitor appears after the next nightly run."; $("mmMore").hidden = true; return; }
+  const t = rs[0].mm, lc = l => MM_GOOD.includes(l) ? " g" : MM_BAD.includes(l) ? " r" : "";
+  const now = $("mmNow"); now.innerHTML = "";
+  const item = (lab, val, cls) => { const s = el("span"); s.append(`${lab} `, el("b", cls || null, val)); now.append(s); };
+  const lab = el("span", "mmlab" + lc(t.lab), t.lab); now.append(lab);
+  item("Up 4%:", nIN(t.up4)); item("Down 4%:", nIN(t.dn4));
+  item("5-day ratio:", t.r5 ?? "—", t.r5 >= 2 ? "up" : t.r5 != null && t.r5 <= 0.5 ? "down" : ""); item("10-day:", t.r10 ?? "—");
+  item("Above 40-day:", t.t40 != null ? `${t.t40}%` : "—", t.t40 != null && t.t40 <= 20 ? "down" : t.t40 >= 75 ? "up" : "");
+  const cols = [["Date", r => fmtS(r.d)], ["Read", null], ["Up 4%", m => m.up4, "u"], ["Down 4%", m => m.dn4, "d"], ["5-day ratio", m => m.r5 ?? "—", "r"], ["10-day ratio", m => m.r10 ?? "—", "r"],
+    ["Up 25% qtr", m => m.up25q, "u"], ["Down 25% qtr", m => m.dn25q, "d"], ["Up 25% month", m => m.up25m, "u"], ["Down 25% month", m => m.dn25m, "d"],
+    ["Up 50% month", m => m.up50m, "u"], ["Down 50% month", m => m.dn50m, "d"], ["Up 13% 34d", m => m.up13, "u"], ["Down 13% 34d", m => m.dn13, "d"],
+    ["Above 40-day", m => m.t40 != null ? `${m.t40}%` : "—", "t"], ["Stocks", m => nIN(m.n)]];
+  T.innerHTML = "";
+  const h = T.createTHead().insertRow(); cols.forEach(([n]) => { const th = el("th", null, n); th.scope = "col"; h.append(th); });
+  const b = T.createTBody();
+  rs.slice(0, mmShown).forEach(r => {
+    const m = r.mm, tr = b.insertRow();
+    cols.forEach(([n, f, k]) => {
+      const c = tr.insertCell();
+      if (n === "Date") { c.textContent = fmtS(r.d); return; }
+      if (n === "Read") { c.append(el("span", "mmlab" + lc(m.lab), m.lab)); return; }
+      c.textContent = f(m);
+      if (k === "r") { const v = n.startsWith("5") ? m.r5 : m.r10; if (v != null) c.className = v >= 2 ? "g" : v <= 0.5 ? "r" : ""; }
+      if (k === "t" && m.t40 != null) c.className = m.t40 <= 20 ? "r" : m.t40 >= 75 ? "g" : "";
+      if (k === "u" && n === "Up 4%" && m.n && m.up4 / m.n * 100 >= 8) c.className = "g";
+      if (k === "d" && n === "Down 4%" && m.n && m.dn4 / m.n * 100 >= 8) c.className = "r";
+    });
+  });
+  $("mmMore").hidden = mmShown >= rs.length;
+}
+$("mmMore") && ($("mmMore").onclick = () => { mmShown += 40; renderMM(rows()); });
 
 function renderArchive(R) {
   const tb = $("arch"); tb.innerHTML = "";

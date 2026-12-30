@@ -59,6 +59,15 @@ CFG = {
     "adr_days": 20,
     "rvol_days": 50,
     "grade_horizons": [5, 10, 20],
+    # Stockbee-style Market Monitor ("situational awareness"); universe = liquid companies (20-day turnover >= liquid_turnover_cr)
+    "mm": {"move_pct": 4.0, "vol_up": True,                  # up / down 4%+ on higher volume than the day before
+           "ratio_days": [5, 10],
+           "q_days": 65, "m_days": 20, "s_days": 34,          # quarter / month / 34-day windows (lowest / highest close)
+           "q_pct": 25, "m_pct": 25, "m50_pct": 50, "s_pct": 13,
+           "t_days": 40,                                      # % above the 40-day average (T2108-style)
+           # day labels — starting points, NOT validated on NSE data
+           "thrust_pct": 8.0, "washout_pct": 8.0,             # up-4% / down-4% count as % of the universe
+           "ratio_good": 2.0, "ratio_bad": 0.5, "t_low": 20, "t_high": 75},
 }
 ROOT = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
 DATA = os.path.join(ROOT, "data")
@@ -263,6 +272,35 @@ def compute(P, comp, n500, n500v):
         dist = ((ixc.pct_change() <= -0.002) & (ixv > ixv.shift(1))).astype(int)
         dd25 = dist.rolling(25, min_periods=25).sum()
 
+    # Stockbee-style Market Monitor, on the liquid universe
+    M = CFG["mm"]
+    U = liquid
+    vup = (V > V.shift(1)) if M["vol_up"] else True
+    up4 = (r1 >= M["move_pct"]) & vup & U
+    dn4 = (r1 <= -M["move_pct"]) & vup & U
+    up4n, dn4n = up4.sum(axis=1), dn4.sum(axis=1)
+    rsum = {k: (up4n.rolling(k).sum(), dn4n.rolling(k).sum()) for k in M["ratio_days"]}
+    def lowhigh(nd):
+        return Cf.rolling(nd, min_periods=nd).min(), Cf.rolling(nd, min_periods=nd).max()
+    qlo, qhi = lowhigh(M["q_days"]); mlo, mhi = lowhigh(M["m_days"]); slo, shi = lowhigh(M["s_days"])
+    s40 = Cf.rolling(M["t_days"], min_periods=M["t_days"]).mean()
+    mmc = {
+        "up25q": ((C / qlo >= 1 + M["q_pct"] / 100) & U).sum(axis=1), "dn25q": ((C / qhi <= 1 - M["q_pct"] / 100) & U).sum(axis=1),
+        "up25m": ((C / mlo >= 1 + M["m_pct"] / 100) & U).sum(axis=1), "dn25m": ((C / mhi <= 1 - M["m_pct"] / 100) & U).sum(axis=1),
+        "up50m": ((C / mlo >= 1 + M["m50_pct"] / 100) & U).sum(axis=1), "dn50m": ((C / mhi <= 1 - M["m50_pct"] / 100) & U).sum(axis=1),
+        "up13": ((C / slo >= 1 + M["s_pct"] / 100) & U).sum(axis=1), "dn13": ((C / shi <= 1 - M["s_pct"] / 100) & U).sum(axis=1),
+    }
+    t40 = ((C > s40) & U).sum(axis=1) / U.sum(axis=1).clip(lower=1) * 100
+
+    def mm_label(nu, u, d_, r5, t):
+        if nu and u / nu * 100 >= M["thrust_pct"]: return "Thrust day"
+        if nu and d_ / nu * 100 >= M["washout_pct"]: return "Washout day"
+        if t is not None and t <= M["t_low"]: return "Oversold"
+        if t is not None and t >= M["t_high"]: return "Overbought"
+        if r5 is not None and r5 >= M["ratio_good"]: return "Breakouts favoured"
+        if r5 is not None and r5 <= M["ratio_bad"]: return "Breakouts failing"
+        return "Neutral"
+
     rows, lists = [], {}
     dates = C.index[-CFG["keep_days"]:]
     for d in dates:
@@ -292,6 +330,14 @@ def compute(P, comp, n500, n500v):
             "nL": int(lq.sum()), "a50L": cnt(c > s50.loc[d], lq), "b50L": cnt(c <= s50.loc[d], lq),
             "h1mL": cnt(fresh["h1m"].loc[d], lq), "l1mL": cnt(fresh["l1m"].loc[d], lq),
         }
+        nu = int(U.loc[d].sum())
+        mm = {"n": nu, "up4": int(up4n.loc[d]), "dn4": int(dn4n.loc[d]), "t40": round(float(t40.loc[d]), 1) if nu else None}
+        for k in M["ratio_days"]:
+            u_, d_ = rsum[k][0].loc[d], rsum[k][1].loc[d]
+            mm[f"r{k}"] = round(float(u_ / d_), 2) if pd.notna(u_) and pd.notna(d_) and d_ > 0 else None
+        mm.update({k: int(v.loc[d]) for k, v in mmc.items()})
+        mm["lab"] = mm_label(nu, mm["up4"], mm["dn4"], mm.get("r5"), mm["t40"])
+        row["mm"] = mm
         if ixc is not None and pd.notna(ixc.loc[d]):
             row["ix"] = round(float(ixc.loc[d]), 1)
             if pd.notna(ix50.loc[d]):
