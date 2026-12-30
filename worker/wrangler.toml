@@ -1,0 +1,15 @@
+# Cloudflare Worker "ganesh-scheduler": starts the nightly GitHub jobs on time.
+# Deployed from this repo by Cloudflare Workers Builds (root directory: worker).
+# The secret GH_TOKEN is set in the Cloudflare dashboard, never here.
+name = "ganesh-scheduler"
+main = "scheduler.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[triggers]
+# 45 13 = 7:15 pm IST / 5:45 pm Dubai: start breadth + scans
+# 15 15 = 8:45 pm IST / 7:15 pm Dubai: backup, only if tonight's data is still missing
+crons = ["45 13 * * 1-5", "15 15 * * 1-5"]
+
+[observability]
+enabled = true
