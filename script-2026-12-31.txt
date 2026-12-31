@@ -1,0 +1,13 @@
+Ganesh Charts daily video 2026-12-31  (179 s, voice Prabhat)
+Sentiment 27 Fear = mean of [('Breadth score', 16), ('Above 20-day', 21), ('52-week highs share', 8), ('Up vs down 4.5% days', 64)]
+
+[01] Hello everyone, and welcome to Ganesh Charts. Here is the market breadth and sentiment for Thursday, 31 December 2026.
+[03] The market condition is Weak, with a breadth score of 16 out of 100. That is up from 15 in the last session, and 24 a week ago. Only 25 percent of stocks are above their 50-day average.
+[04] Here is the score over the last sixty sessions. It was 15 on 30 December. The market has read weak for 15 sessions in a row.
+[05] 21 percent of stocks are above their 20-day average, 25 percent above the 50-day, and 29 percent above the 200-day. All three are lower than a week ago.
+[06] Fresh 52-week highs: 22. Fresh 52-week lows: 241. New lows outnumber new highs by about 11 to one.
+[07] Today, 117 stocks fell four and a half percent or more, against 207 that rose that much. The Nifty 500 closed at 23,643, up 0.9 percent. It is above its 50-day average, and above its 200-day. There are 3 distribution days in the last 25 sessions.
+[08] Putting it together, sentiment reads Fear, at 27 out of 100, down from 32 a week ago. It blends four breadth readings, shown on the right.
+[09] Where there was strength: 207 stocks rose four and a half percent or more, and 36 closed at a 52-week high. The strongest names are on screen.
+[10] In a weak market, the rule of thumb on the site is smaller size and fewer trades, until the breadth score climbs back above 40.
+[11] The full breadth tables, industries and tonight's scans are on our website, Ganesh Charts dot com. For learning only, not buy or sell advice. See you tomorrow evening.
