@@ -71,7 +71,7 @@ jobs:
       # Keeps only the latest video on a side branch (one commit, replaced each run),
       # so it can be fetched without the artifact store. Nothing goes to main or the site.
       - name: Save latest video to the video-out branch
-        if: steps.fresh.outputs.go == 'yes' && github.ref == 'refs/heads/daily-video'
+        if: steps.fresh.outputs.go == 'yes'
         run: |
           mkdir -p /tmp/vo && cp out/*.mp4 out/*.jpg out/*.txt /tmp/vo/
           cd /tmp/vo && git init -q -b video-out
