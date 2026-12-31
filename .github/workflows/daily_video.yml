@@ -1,0 +1,101 @@
+name: Daily breadth video
+
+# Builds the daily breadth and sentiment video after the breadth update.
+# It only uploads the MP4 as a workflow artifact. Nothing is published to the site.
+on:
+  workflow_run:
+    workflows: ["Update market breadth"]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [daily-video]
+    paths:
+      - "video/**"
+      - ".github/workflows/daily_video.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-video
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check breadth data is for today (IST)
+        id: fresh
+        run: |
+          D=$(python3 -c "import json;print(json.load(open('data/breadth.json'))['rows'][0]['d'])")
+          T=$(TZ=Asia/Kolkata date +%F)
+          echo "latest=$D today=$T"
+          if [ "${{ github.event_name }}" = "workflow_run" ] && [ "$D" != "$T" ]; then echo "go=no" >> $GITHUB_OUTPUT; else echo "go=yes" >> $GITHUB_OUTPUT; fi
+          echo "day=$D" >> $GITHUB_OUTPUT
+
+      - uses: actions/setup-python@v5
+        if: steps.fresh.outputs.go == 'yes'
+        with:
+          python-version: "3.12"
+
+      - name: Install tools and fonts
+        if: steps.fresh.outputs.go == 'yes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core fontconfig
+          pip install -q cairocffi cairosvg opencv-python-headless numpy edge-tts
+          mkdir -p ~/.fonts
+          B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -sSfL -o ~/.fonts/Lora.ttf "$B/lora/Lora%5Bwght%5D.ttf"
+          curl -sSfL -o ~/.fonts/DMSans.ttf "$B/dmsans/DMSans%5Bopsz,wght%5D.ttf"
+          fc-cache -f >/dev/null
+
+      - name: Render video
+        if: steps.fresh.outputs.go == 'yes'
+        run: python video/make_daily.py --out out
+
+      - uses: actions/upload-artifact@v4
+        if: steps.fresh.outputs.go == 'yes'
+        with:
+          name: ganesh-charts-daily-${{ steps.fresh.outputs.day }}
+          path: |
+            out/*.mp4
+            out/*.jpg
+            out/*.txt
+          retention-days: 14
+
+      # Keeps only the latest video on a side branch (one commit, replaced each run),
+      # so it can be fetched without the artifact store. Nothing goes to main or the site.
+      - name: Save latest video to the video-out branch
+        if: steps.fresh.outputs.go == 'yes' && github.ref == 'refs/heads/daily-video'
+        run: |
+          mkdir -p /tmp/vo && cp out/*.mp4 out/*.jpg out/*.txt /tmp/vo/
+          cd /tmp/vo && git init -q -b video-out
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Latest daily video ${{ steps.fresh.outputs.day }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" video-out
+
+      # On main only: put tonight's video on ganeshcharts.com. One file is replaced each
+      # evening (media/daily/market-breadth.mp4), shrunk to 720p to keep the repo small.
+      - name: Publish to the website
+        if: steps.fresh.outputs.go == 'yes' && github.ref == 'refs/heads/main'
+        env:
+          DAY: ${{ steps.fresh.outputs.day }}
+        run: |
+          mkdir -p media/daily
+          SRC=$(ls out/Market\ Breadth\ -\ *.mp4 | head -1)
+          ffmpeg -v error -i "$SRC" -vf scale=1280:-2 -c:v libx264 -preset slow -crf 27 -tune stillimage -c:a aac -b:a 80k -movflags +faststart media/daily/market-breadth.mp4 -y
+          ffmpeg -v error -i out/ganesh-charts-daily-$DAY.jpg -vf scale=1280:-2 -q:v 4 media/daily/market-breadth.jpg -y
+          LABEL=$(python3 -c "import datetime,os;d=datetime.date.fromisoformat(os.environ['DAY']);print(f'{d.day} {d:%B %Y}')")
+          printf '{"date":"%s","label":"%s","video":"market-breadth.mp4","poster":"market-breadth.jpg"}\n' "$DAY" "$LABEL" > media/daily/latest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media/daily
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Daily market breadth video $DAY"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep $((i*7)); done
+          exit 1

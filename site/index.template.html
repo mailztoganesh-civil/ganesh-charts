@@ -389,13 +389,18 @@
   </aside>
   <p class="lede">A 4-step nightly read for swing traders: market breadth, industry leadership, relative-strength leaders and tonight's breakout setups — computed across NSE stocks after every close.</p>
   <div class="ctas"><a class="btn primary" href="/market/" data-go="market" data-scroll="1">Start tonight's 4-step read →</a><a class="btn" href="/setups/" data-go="setups" data-scroll="1">Tonight's setups</a></div>
-  <p class="heronote"><span aria-hidden="true">▶</span> New here? <button type="button" class="linkbtn" id="vidOpen">Watch the 2:21 walkthrough</button> · For learning only — not buy or sell advice.</p>
+  <p class="heronote"><span aria-hidden="true">▶</span> New here? <button type="button" class="linkbtn" id="vidOpen">Watch the 2:21 walkthrough</button><span id="dayWrap" hidden> · <button type="button" class="linkbtn" id="dayOpen">Today's market breadth video</button></span> · For learning only — not buy or sell advice.</p>
 {{hookHero}}
 </div></section>
 
 <dialog class="vid" id="vidDlg" aria-label="Ganesh Charts walkthrough video">
   <video id="vidEl" controls playsinline preload="none" poster="/media/ganesh-charts-intro.jpg"><source src="/media/ganesh-charts-intro.mp4" type="video/mp4"></video>
   <div class="vidbar"><span>Ganesh Charts walkthrough · <span id="vidLen">2:21</span></span><button type="button" id="vidClose">Close</button></div>
+</dialog>
+
+<dialog class="vid" id="dayDlg" aria-label="Market breadth video">
+  <video id="dayEl" controls playsinline preload="none"></video>
+  <div class="vidbar"><span>Market breadth · <span id="dayDate"></span></span><button type="button" id="dayClose">Close</button></div>
 </dialog>
 
 <nav class="tabs" aria-label="Market read, step by step"><div class="wrap tabsin" role="tablist">

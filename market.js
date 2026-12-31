@@ -89,6 +89,21 @@ $("themeBtn").onclick = () => {
   v.addEventListener("loadedmetadata", () => { const s = Math.round(v.duration); if (s) { const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; $("vidLen").textContent = t; $("vidOpen").textContent = `Watch the ${t} walkthrough`; } });
 })();
 
+// daily market breadth video (shown only once /media/daily/latest.json exists)
+(async () => {
+  const w = $("dayWrap"), d = $("dayDlg"), v = $("dayEl");
+  if (!w || !d || !v) return;
+  let j = null;
+  try { const r = await fetch(`/media/daily/latest.json?t=${Math.floor(Date.now() / 600000)}`); if (r.ok) j = await r.json(); } catch {}
+  if (!j || !j.video) return;
+  v.poster = `/media/daily/${j.poster}?d=${j.date}`; v.src = `/media/daily/${j.video}?d=${j.date}`;
+  $("dayDate").textContent = j.label || j.date; w.hidden = false;
+  $("dayOpen").onclick = () => { v.preload = "auto"; if (d.showModal) d.showModal(); else d.setAttribute("open", ""); v.play().catch(() => {}); };
+  const close = () => { v.pause(); if (d.close) d.close(); else d.removeAttribute("open"); };
+  $("dayClose").onclick = close; d.addEventListener("close", () => v.pause());
+  d.addEventListener("click", e => { if (e.target === d) close(); });
+})();
+
 async function getJson(p) { try { const r = await fetch(`${p}?t=${Math.floor(Date.now() / 600000)}`); return r.ok ? await r.json() : null; } catch { return null; } }
 (async () => {
   let N;
