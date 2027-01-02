@@ -130,6 +130,25 @@
   .cwlab { margin: 14px 2px 6px; font-size: 12px; font-weight: 700; color: var(--blue); letter-spacing: .5px; }
   #chartWin canvas { display: block; width: 100%; height: auto; background: var(--card); border-radius: 8px; }
   .cwhint { text-align: center; margin-top: 12px; }
+  .cwfresh { flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card); color: var(--ink); font: 600 13px -apple-system, Helvetica, Arial, sans-serif; padding: 6px 10px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--navy); color: #fff; }
+  .cwbar button.rotbtn[aria-pressed=true] { background: #fff; color: var(--navy); }
+  /* landscape: charts fill the height, details tucked away, one chart per screen */
+  #chartWin.land .cwbar { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  #chartWin.land .cwbar button { padding: 5px 10px; }
+  #chartWin.land #cwBody { max-width: none; padding: 6px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); scroll-snap-type: y mandatory; }
+  #chartWin.land #cwInfo, #chartWin.land #cwNote, #chartWin.land .cwhint, #chartWin.land .cwlab, #chartWin.land #cwFresh { display: none; }
+  #chartWin.land .cwfresh { margin-bottom: 6px; justify-content: flex-end; scroll-snap-align: start; }
+  #chartWin.land canvas { scroll-snap-align: start; margin-bottom: 8px; }
+  #chartWin canvas[hidden], .cwlab[hidden] { display: none; }
+  @media (orientation: landscape) { .cwbar .rotbtn { display: none; } }
+  @media (orientation: portrait) {
+    #chartWin.rot { inset: auto; top: 0; left: 100vw; width: 100vh; height: 100vw; width: 100dvh; height: 100dvw; transform-origin: top left; transform: rotate(90deg); }
+    #chartWin.rot .cwbar { padding-top: 4px; }
+  }
   .wtabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 4px; -webkit-overflow-scrolling: touch; }
   .wtabs button { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 6px 12px; font: 600 14px -apple-system, Helvetica, Arial, sans-serif; color: var(--ink); cursor: pointer; display: flex; gap: 6px; align-items: center; }
   .wtabs button small { font-weight: 400; font-size: 12px; color: var(--sec); }
@@ -858,18 +877,19 @@
     <button type="button" id="cwClose">Close</button>
     <b><span id="cwTitle"></span> <small id="cwList"></small></b>
     <span id="cwPos"></span>
+    <button type="button" id="cwRot" class="rotbtn" aria-pressed="false" aria-label="Landscape">⟳<span class="wide"> Landscape</span></button>
     <button type="button" id="cwStar" class="star" aria-pressed="false">☆ Add</button>
     <button type="button" id="cwPrev" aria-label="Previous stock">‹<span class="wide"> Prev</span></button>
     <button type="button" id="cwNext" class="solid" aria-label="Next stock"><span class="wide">Next </span>›</button>
   </div>
   <div id="cwBody">
-    <div class="cwfresh"><span id="cwFresh"></span><span class="cwr"><select id="cwStyle" aria-label="Chart style"><option value="classic">Candles</option><option value="ms">MarketSmith</option></select><button type="button" class="wbtn" id="cwRefresh">↻ Refresh</button></span></div>
+    <div class="cwfresh"><span id="cwFresh"></span><span class="cwr"><span class="seg" id="cwView" role="group" aria-label="Show"><button type="button" data-v="d">Daily</button><button type="button" data-v="w">Weekly</button><button type="button" data-v="both">Both</button></span><select id="cwStyle" aria-label="Chart style"><option value="classic">Candles</option><option value="ms">MarketSmith</option></select><button type="button" class="wbtn" id="cwRefresh">↻ Refresh</button></span></div>
     <div id="cwInfo"></div>
     <p id="cwNote"></p>
     <p id="cwStatus" hidden></p>
-    <p class="cwlab">DAILY</p>
+    <p class="cwlab" id="cwLabD">DAILY</p>
     <canvas id="cwDaily" width="1600" height="920"></canvas>
-    <p class="cwlab">WEEKLY</p>
+    <p class="cwlab" id="cwLabW">WEEKLY</p>
     <canvas id="cwWeekly" width="1600" height="920"></canvas>
     <p class="small cwhint">Swipe left / right or use Prev / Next. ★ and the dashed line mark when and where you added it.</p>
   </div>
@@ -920,7 +940,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="symbols.js?v=89"></script>
-<script src="app.js?v=93"></script>
+<script src="app.js?v=94"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

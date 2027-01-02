@@ -5,7 +5,7 @@
 const OHLC_API_BASE = "https://nse-charts-proxy.mailztoganesh.workers.dev";
 const cssVar = (name, fb) => { try { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fb; } catch { return fb; } };
 const BATCH_SIZE = 5;          // same as the Swift app
-const CW = 800, CH = 460, SCALE = 2;
+let CW = 800; const CH = 460, SCALE = 2;   // CW widens only in the chart window in landscape
 
 const $ = id => document.getElementById(id);
 const state = { stocks: [], byDate: {}, dates: [], busy: false, urls: [], mode: "csv", letters: new Set() };
@@ -3525,6 +3525,8 @@ function openChartWin(sym, source) {
 function closeChartWin() {
   if ($("chartWin").hidden) return;
   $("chartWin").hidden = true;
+  $("chartWin").classList.remove("rot");
+  if (document.fullscreenElement) { try { screen.orientation.unlock(); } catch {} document.exitFullscreen().catch(() => {}); }
   document.body.style.overflow = "";
   renderWatch();
   if (typeof renderVcp === "function") renderVcp();
@@ -3585,11 +3587,7 @@ async function showChartAt(i, force) {
     if (mi2 && mC) mC.querySelector("b").textContent = `${mi2.label} \u00B7 stop \u20B9${effStop(mi2).toFixed(2)}`;
   }
   const mark = { price: w.price, date: w.priceDate || w.addedOn };
-  for (const [id, iv, c, bars] of [["cwDaily", "D", data.d, dailyBars()], ["cwWeekly", "W", data.w, weeklyBars()]]) {
-    const cv = $(id);
-    cv.width = CW * SCALE; cv.height = CH * SCALE;
-    drawAnyChart(cv, sym, iv, c, bars, mark);
-  }
+  drawCw(sym, data, mark);
   $("cwStatus").hidden = !(data.d.length === 0 && data.w.length === 0);
   $("cwStatus").textContent = noDataMsg(sym);
   // warm up the neighbours so Next / Prev feel instant
@@ -3948,15 +3946,67 @@ async function showVcpAt(sym, n, force) {
   if (token !== cwToken) return;
   const lastD = data.d.length ? data.d[data.d.length - 1] : null;
   $("cwFresh").textContent = `Data as of ${hhmm(data.at)}${lastD ? ` \u00B7 last candle ${fmtD(ymd(lastD.date))}` : ""}`;
-  for (const [id, iv, c, bars] of [["cwDaily", "D", data.d, dailyBars()], ["cwWeekly", "W", data.w, weeklyBars()]]) {
-    const cv = $(id);
-    cv.width = CW * SCALE; cv.height = CH * SCALE;
-    drawAnyChart(cv, sym, iv, c, bars, mark);
-  }
+  drawCw(sym, data, mark);
   $("cwStatus").hidden = !(data.d.length === 0 && data.w.length === 0);
   $("cwStatus").textContent = noDataMsg(sym);
   [1, -1].forEach(k => { const s2 = cwSrc.symbols[(cwIndex + k + n) % n]; if (s2 && s2 !== sym) getCharts(s2).catch(() => {}); });
 }
+
+/* ───────── Chart window: Daily / Weekly / Both, and landscape ─────────
+ * View choice is remembered. In landscape (the phone turned, or the ⟳ Landscape button, which
+ * rotates the window for phones with rotation lock) each chart is drawn at the screen's shape
+ * and fills the height, so the candles are wider. */
+let cwLast = null;
+const cwView = () => { try { return localStorage.getItem("gc:cwView") || "both"; } catch { return "both"; } };
+function cwLand() {
+  const rot = $("chartWin").classList.contains("rot") && innerHeight > innerWidth;
+  return { rot, land: rot || innerWidth > innerHeight, w: rot ? innerHeight : innerWidth, h: rot ? innerWidth : innerHeight };
+}
+function applyCwView() {
+  const v = cwView(), L = cwLand();
+  $("chartWin").classList.toggle("land", L.land);
+  document.querySelectorAll("#cwView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  ["D", "W"].forEach(k => { const on = v === "both" || v === k.toLowerCase(); $("cwLab" + k).hidden = $(k === "D" ? "cwDaily" : "cwWeekly").hidden = !on; });
+  $("cwRot").setAttribute("aria-pressed", String($("chartWin").classList.contains("rot")));
+}
+function drawCw(sym, data, mark) {
+  cwLast = { sym, data, mark };
+  applyCwView();
+  const L = cwLand(), v = cwView();
+  // landscape: match the screen's shape (height left after the top bar), 800 to 1500 wide
+  const bar = ($("chartWin").querySelector(".cwbar").offsetHeight || 44) + ($("chartWin").querySelector(".cwfresh").offsetHeight || 32);
+  const w = L.land ? Math.max(800, Math.min(1500, Math.round(CH * (L.w - 16) / Math.max(200, L.h - bar - 22)))) : 800;
+  const keep = CW; CW = w;
+  try {
+    for (const [id, iv, c, bars] of [["cwDaily", "D", data.d, dailyBars()], ["cwWeekly", "W", data.w, weeklyBars()]]) {
+      if (v !== "both" && v !== iv.toLowerCase()) continue;
+      const cv = $(id);
+      cv.width = CW * SCALE; cv.height = CH * SCALE;
+      drawAnyChart(cv, sym, iv, c, bars, mark);
+    }
+  } finally { CW = keep; }
+}
+function redrawCw() { if (cwLast && !$("chartWin").hidden) drawCw(cwLast.sym, cwLast.data, cwLast.mark); }
+document.querySelectorAll("#cwView button").forEach(b => (b.onclick = () => {
+  try { localStorage.setItem("gc:cwView", b.dataset.v); } catch {}
+  redrawCw(); $("cwBody").scrollTop = 0;
+}));
+$("cwRot").onclick = async () => {
+  const win = $("chartWin");
+  if (win.classList.contains("rot") || document.fullscreenElement) {
+    win.classList.remove("rot");
+    if (document.fullscreenElement) { try { screen.orientation.unlock(); } catch {} document.exitFullscreen().catch(() => {}); }
+  } else if (innerHeight > innerWidth) {
+    // Android / Chrome: real landscape in full screen; iPhone / iPad: rotate the window itself
+    let locked = false;
+    try { if (win.requestFullscreen && screen.orientation && screen.orientation.lock) { await win.requestFullscreen(); await screen.orientation.lock("landscape"); locked = true; } }
+    catch { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+    if (!locked) win.classList.add("rot");
+  }
+  setTimeout(redrawCw, 250);
+};
+{ let t = null; const re = () => { clearTimeout(t); t = setTimeout(redrawCw, 200); };
+  addEventListener("resize", re); addEventListener("orientationchange", re); }
 
 $("cwPrev").onclick = () => showChartAt(cwIndex - 1);
 $("cwRefresh").onclick = () => showChartAt(cwIndex, true);
@@ -3975,7 +4025,8 @@ document.addEventListener("keydown", e => {
   body.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   body.addEventListener("touchend", e => {
     if (x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    let dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (cwLand().rot) [dx, dy] = [dy, -dx];
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) showChartAt(cwIndex + (dx < 0 ? 1 : -1));
     x0 = null;
   }, { passive: true });
