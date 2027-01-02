@@ -2376,7 +2376,7 @@ function purpleDotIdx(candles, from, interval, cfg) {
 }
 
 /* ───────── MarketSmith-style chart (alternative template) ─────────
- * OHLC bars (blue = close up, magenta = close down), log price scale, 21 EMA (pink) / 50 SMA
+ * OHLC bars (blue = close up, magenta = close down), log price scale, SMA 10 (green) / SMA 20 (orange), 21 EMA (pink) / 50 SMA
  * (yellow) / 200 SMA (purple) on daily — 10 / 40 week on weekly, volume bars (blue up, grey down,
  * white dot on heavy up-volume days), volume stats (Avg ₹Vol, RVol, U/D Vol) and a quarterly
  * results table (PAT, Sales, YoY / QoQ, OPM%) from the weekly fundamentals file. */
@@ -2407,9 +2407,10 @@ function drawMSChart(canvas, symbol, interval, candles, bars, mark) {
     return false;
   }
   const C = candles.map(x => x.close), n = dc.length;
+  const S10 = [sma(candles, 10), "#0E9F6E"], S20 = [sma(candles, 20), "#F2800D"];
   const ma = interval === "W"
-    ? [[emaSeries(C, 10), "#F472D0"], [sma(candles, 40), "#5B4CF0"]]
-    : [[emaSeries(C, 21), "#F472D0"], [sma(candles, 50), "#F5B800"], [sma(candles, 200), "#5B4CF0"]];
+    ? [S10, S20, [emaSeries(C, 10), "#F472D0"], [sma(candles, 40), "#5B4CF0"]]
+    : [S10, S20, [emaSeries(C, 21), "#F472D0"], [sma(candles, 50), "#F5B800"], [sma(candles, 200), "#5B4CF0"]];
   const maVal = (arr, i) => Array.isArray(arr) ? arr[i] : arr[i];
   // log price scale incl. visible MA values
   let hi = -Infinity, lo = Infinity;
@@ -2512,7 +2513,7 @@ function drawMSChart(canvas, symbol, interval, candles, bars, mark) {
   ctx.fillText(`${chg >= 0 ? "+" : ""}${chg.toFixed(2)} (${chg >= 0 ? "+" : ""}${(chg / prevC * 100).toFixed(2)}%)`, x0, 12);
   // MA legend line
   ctx.font = `9px ${FONT}`; let lx = L;
-  const maNames = interval === "W" ? ["10W", "40W"] : ["21 EMA", "50 SMA", "200 SMA"];
+  const maNames = interval === "W" ? ["SMA 10", "SMA 20", "10W", "40W"] : ["SMA 10", "SMA 20", "21 EMA", "50 SMA", "200 SMA"];
   ma.forEach(([, col], i) => { ctx.fillStyle = col; ctx.fillRect(lx, 23, 12, 2); ctx.fillStyle = "#666"; ctx.fillText(maNames[i], lx + 15, 24); lx += 15 + ctx.measureText(maNames[i]).width + 10; });
   for (const l of levels) {
     ctx.save(); ctx.strokeStyle = l.color; ctx.setLineDash([3, 2]); ctx.lineWidth = 1.5;
